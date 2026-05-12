@@ -1,0 +1,33 @@
+// Arithmetic operations test
+int main() {
+    int a = 10;
+    int b = 3;
+
+    int sum = a + b;
+    int diff = a - b;
+    int prod = a * b;
+    int quot = a / b;
+    int rem = a % b;
+
+    print(sum);
+    print(diff);
+    print(prod);
+    print(quot);
+    print(rem);
+
+    // Nested expressions
+    int result = (a + b) * (a - b);
+    print(result);
+
+    // Comparison
+    if (a > b) {
+        print(1);
+    }
+
+    // Logical operators
+    if (a > 0 && b > 0) {
+        print(1);
+    }
+
+    return 0;
+}

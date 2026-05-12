@@ -1,0 +1,36 @@
+// Control flow test: if/else, while, for, break, continue
+int main() {
+    // If-else
+    int x = 10;
+    if (x > 5) {
+        print(1);
+    } else {
+        print(0);
+    }
+
+    // While loop
+    int i = 0;
+    while (i < 5) {
+        print(i);
+        i = i + 1;
+    }
+
+    // For loop
+    int sum = 0;
+    for (int j = 1; j <= 10; j = j + 1) {
+        sum = sum + j;
+    }
+    print(sum);
+
+    // Break
+    int k = 0;
+    while (k < 100) {
+        if (k == 5) {
+            break;
+        }
+        k = k + 1;
+    }
+    print(k);
+
+    return 0;
+}

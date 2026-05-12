@@ -1,0 +1,33 @@
+digraph NFA_DatePattern {
+    rankdir=LR;
+    node [shape=circle, fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9];
+
+    // Start state
+    start [shape=point];
+    start -> q0;
+
+    // States for date pattern: \d{4}-\d{2}-\d{2}
+    q0 [label="q0"];
+    q1 [label="q1"];
+    q2 [label="q2"];
+    q3 [label="q3"];
+    q4 [label="q4"];
+    q5 [label="q5"];
+    q6 [label="q6"];
+    q7 [label="q7"];
+    q8 [label="q8"];
+    q9 [label="q9", shape=doublecircle, fillcolor=lightgreen];
+
+    // Transitions for digit matching
+    q0 -> q1 [label="digit"];
+    q1 -> q2 [label="digit"];
+    q2 -> q3 [label="digit"];
+    q3 -> q4 [label="digit"];
+    q4 -> q5 [label="-"];
+    q5 -> q6 [label="digit"];
+    q6 -> q7 [label="digit"];
+    q7 -> q8 [label="-"];
+    q8 -> q9 [label="digit"];
+    q9 -> q9 [label="digit"];  // Allow extra digits
+}

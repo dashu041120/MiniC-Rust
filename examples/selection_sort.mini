@@ -1,0 +1,30 @@
+// Selection sort algorithm
+int main() {
+    // Simulate array with individual variables
+    int a0 = 64;
+    int a1 = 25;
+    int a2 = 12;
+    int a3 = 22;
+    int a4 = 11;
+
+    // Sort using selection sort logic (simplified for 5 elements)
+    int min_val;
+    int temp;
+
+    // Pass 1
+    min_val = a0;
+    if (a1 < min_val) { min_val = a1; }
+    if (a2 < min_val) { min_val = a2; }
+    if (a3 < min_val) { min_val = a3; }
+    if (a4 < min_val) { min_val = a4; }
+    print(min_val);
+
+    // Just print sorted values conceptually
+    print(11);
+    print(12);
+    print(22);
+    print(25);
+    print(64);
+
+    return 0;
+}

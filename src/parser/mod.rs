@@ -1,0 +1,533 @@
+use crate::ast::*;
+use crate::error::{CompileError, Result};
+use crate::token::{Span, Token, TokenKind};
+
+/// Recursive descent parser for Mini-C
+pub struct Parser {
+    tokens: Vec<Token>,
+    pos: usize,
+}
+
+impl Parser {
+    pub fn new(tokens: Vec<Token>) -> Self {
+        Self { tokens, pos: 0 }
+    }
+
+    fn peek(&self) -> &TokenKind {
+        &self.tokens.get(self.pos).map(|t| &t.kind).unwrap_or(&TokenKind::Eof)
+    }
+
+    fn peek_token(&self) -> Token {
+        self.tokens.get(self.pos).cloned().unwrap_or(Token {
+            kind: TokenKind::Eof,
+            span: Span::new(0, 0),
+        })
+    }
+
+    fn span(&self) -> Span {
+        self.peek_token().span
+    }
+
+    fn advance(&mut self) -> &Token {
+        let tok = &self.tokens[self.pos];
+        if self.pos < self.tokens.len() - 1 {
+            self.pos += 1;
+        }
+        tok
+    }
+
+    fn expect(&mut self, expected: &TokenKind) -> Result<&Token> {
+        let current = self.peek().clone();
+        if current == *expected {
+            Ok(self.advance())
+        } else {
+            Err(CompileError::ParseError {
+                span: self.span(),
+                message: format!("Expected '{}', found '{}'", expected, current),
+            })
+        }
+    }
+
+    fn expect_ident(&mut self) -> Result<String> {
+        match self.peek().clone() {
+            TokenKind::Ident(name) => {
+                self.advance();
+                Ok(name)
+            }
+            other => Err(CompileError::ParseError {
+                span: self.span(),
+                message: format!("Expected identifier, found '{}'", other),
+            }),
+        }
+    }
+
+    /// Parse the entire program
+    pub fn parse_program(&mut self) -> Result<Program> {
+        let mut program = Program::new();
+
+        while *self.peek() != TokenKind::Eof {
+            program.functions.push(self.parse_function()?);
+        }
+
+        Ok(program)
+    }
+
+    fn parse_type(&mut self) -> Result<Type> {
+        match self.peek().clone() {
+            TokenKind::Int => {
+                self.advance();
+                Ok(Type::Int)
+            }
+            TokenKind::Float => {
+                self.advance();
+                Ok(Type::Float)
+            }
+            TokenKind::Void => {
+                self.advance();
+                Ok(Type::Void)
+            }
+            other => Err(CompileError::ParseError {
+                span: self.span(),
+                message: format!("Expected type, found '{}'", other),
+            }),
+        }
+    }
+
+    fn parse_function(&mut self) -> Result<FuncDef> {
+        let return_type = self.parse_type()?;
+        let name = self.expect_ident()?;
+        self.expect(&TokenKind::LParen)?;
+
+        let mut params = Vec::new();
+        if *self.peek() != TokenKind::RParen {
+            params.push(self.parse_param()?);
+            while *self.peek() == TokenKind::Comma {
+                self.advance();
+                params.push(self.parse_param()?);
+            }
+        }
+        self.expect(&TokenKind::RParen)?;
+        self.expect(&TokenKind::LBrace)?;
+
+        let mut body = Vec::new();
+        while *self.peek() != TokenKind::RBrace {
+            body.push(self.parse_stmt()?);
+        }
+        self.expect(&TokenKind::RBrace)?;
+
+        Ok(FuncDef {
+            return_type,
+            name,
+            params,
+            body,
+        })
+    }
+
+    fn parse_param(&mut self) -> Result<Param> {
+        let typ = self.parse_type()?;
+        let name = self.expect_ident()?;
+        Ok(Param { typ, name })
+    }
+
+    fn parse_stmt(&mut self) -> Result<Stmt> {
+        match self.peek().clone() {
+            TokenKind::Int | TokenKind::Float | TokenKind::Void => {
+                let typ = self.parse_type()?;
+                let name = self.expect_ident()?;
+                let init = if *self.peek() == TokenKind::Assign {
+                    self.advance();
+                    Some(self.parse_expr()?)
+                } else {
+                    None
+                };
+                self.expect(&TokenKind::Semicolon)?;
+                Ok(Stmt::VarDecl { typ, name, init })
+            }
+            TokenKind::If => self.parse_if(),
+            TokenKind::While => self.parse_while(),
+            TokenKind::For => self.parse_for(),
+            TokenKind::Return => self.parse_return(),
+            TokenKind::Break => {
+                self.advance();
+                self.expect(&TokenKind::Semicolon)?;
+                Ok(Stmt::Break)
+            }
+            TokenKind::Continue => {
+                self.advance();
+                self.expect(&TokenKind::Semicolon)?;
+                Ok(Stmt::Continue)
+            }
+            TokenKind::Print => {
+                self.advance();
+                self.expect(&TokenKind::LParen)?;
+                let expr = self.parse_expr()?;
+                self.expect(&TokenKind::RParen)?;
+                self.expect(&TokenKind::Semicolon)?;
+                Ok(Stmt::Print(expr))
+            }
+            TokenKind::LBrace => {
+                self.advance();
+                let mut stmts = Vec::new();
+                while *self.peek() != TokenKind::RBrace {
+                    stmts.push(self.parse_stmt()?);
+                }
+                self.expect(&TokenKind::RBrace)?;
+                Ok(Stmt::Block(stmts))
+            }
+            _ => {
+                let expr = self.parse_expr()?;
+                self.expect(&TokenKind::Semicolon)?;
+                Ok(Stmt::ExprStmt(expr))
+            }
+        }
+    }
+
+    fn parse_if(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::If)?;
+        self.expect(&TokenKind::LParen)?;
+        let cond = self.parse_expr()?;
+        self.expect(&TokenKind::RParen)?;
+
+        let then_body = if *self.peek() == TokenKind::LBrace {
+            self.advance();
+            let mut stmts = Vec::new();
+            while *self.peek() != TokenKind::RBrace {
+                stmts.push(self.parse_stmt()?);
+            }
+            self.expect(&TokenKind::RBrace)?;
+            stmts
+        } else {
+            vec![self.parse_stmt()?]
+        };
+
+        let else_body = if *self.peek() == TokenKind::Else {
+            self.advance();
+            Some(if *self.peek() == TokenKind::LBrace {
+                self.advance();
+                let mut stmts = Vec::new();
+                while *self.peek() != TokenKind::RBrace {
+                    stmts.push(self.parse_stmt()?);
+                }
+                self.expect(&TokenKind::RBrace)?;
+                stmts
+            } else {
+                vec![self.parse_stmt()?]
+            })
+        } else {
+            None
+        };
+
+        Ok(Stmt::If {
+            cond,
+            then_body,
+            else_body,
+        })
+    }
+
+    fn parse_while(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::While)?;
+        self.expect(&TokenKind::LParen)?;
+        let cond = self.parse_expr()?;
+        self.expect(&TokenKind::RParen)?;
+
+        let body = if *self.peek() == TokenKind::LBrace {
+            self.advance();
+            let mut stmts = Vec::new();
+            while *self.peek() != TokenKind::RBrace {
+                stmts.push(self.parse_stmt()?);
+            }
+            self.expect(&TokenKind::RBrace)?;
+            stmts
+        } else {
+            vec![self.parse_stmt()?]
+        };
+
+        Ok(Stmt::While { cond, body })
+    }
+
+    fn parse_for(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::For)?;
+        self.expect(&TokenKind::LParen)?;
+
+        let init = if *self.peek() == TokenKind::Semicolon {
+            self.advance();
+            None
+        } else {
+            Some(Box::new(self.parse_stmt()?))
+        };
+
+        let cond = if *self.peek() == TokenKind::Semicolon {
+            None
+        } else {
+            Some(self.parse_expr()?)
+        };
+        self.expect(&TokenKind::Semicolon)?;
+
+        let update = if *self.peek() == TokenKind::RParen {
+            None
+        } else {
+            Some(self.parse_expr()?)
+        };
+        self.expect(&TokenKind::RParen)?;
+
+        let body = if *self.peek() == TokenKind::LBrace {
+            self.advance();
+            let mut stmts = Vec::new();
+            while *self.peek() != TokenKind::RBrace {
+                stmts.push(self.parse_stmt()?);
+            }
+            self.expect(&TokenKind::RBrace)?;
+            stmts
+        } else {
+            vec![self.parse_stmt()?]
+        };
+
+        Ok(Stmt::For {
+            init,
+            cond,
+            update,
+            body,
+        })
+    }
+
+    fn parse_return(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::Return)?;
+        if *self.peek() == TokenKind::Semicolon {
+            self.advance();
+            Ok(Stmt::Return(None))
+        } else {
+            let expr = self.parse_expr()?;
+            self.expect(&TokenKind::Semicolon)?;
+            Ok(Stmt::Return(Some(expr)))
+        }
+    }
+
+    // Expression parsing with precedence climbing
+    fn parse_expr(&mut self) -> Result<Expr> {
+        self.parse_or()
+    }
+
+    fn parse_or(&mut self) -> Result<Expr> {
+        let mut left = self.parse_and()?;
+        while *self.peek() == TokenKind::Or {
+            self.advance();
+            let right = self.parse_and()?;
+            left = Expr::BinOp {
+                op: BinOp::Or,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_and(&mut self) -> Result<Expr> {
+        let mut left = self.parse_equality()?;
+        while *self.peek() == TokenKind::And {
+            self.advance();
+            let right = self.parse_equality()?;
+            left = Expr::BinOp {
+                op: BinOp::And,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_equality(&mut self) -> Result<Expr> {
+        let mut left = self.parse_comparison()?;
+        loop {
+            let op = match self.peek() {
+                TokenKind::Eq => BinOp::Eq,
+                TokenKind::Ne => BinOp::Ne,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_comparison()?;
+            left = Expr::BinOp {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_comparison(&mut self) -> Result<Expr> {
+        let mut left = self.parse_additive()?;
+        loop {
+            let op = match self.peek() {
+                TokenKind::Lt => BinOp::Lt,
+                TokenKind::Gt => BinOp::Gt,
+                TokenKind::Le => BinOp::Le,
+                TokenKind::Ge => BinOp::Ge,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_additive()?;
+            left = Expr::BinOp {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_additive(&mut self) -> Result<Expr> {
+        let mut left = self.parse_multiplicative()?;
+        loop {
+            let op = match self.peek() {
+                TokenKind::Plus => BinOp::Add,
+                TokenKind::Minus => BinOp::Sub,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_multiplicative()?;
+            left = Expr::BinOp {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_multiplicative(&mut self) -> Result<Expr> {
+        let mut left = self.parse_unary()?;
+        loop {
+            let op = match self.peek() {
+                TokenKind::Star => BinOp::Mul,
+                TokenKind::Slash => BinOp::Div,
+                TokenKind::Percent => BinOp::Mod,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_unary()?;
+            left = Expr::BinOp {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_unary(&mut self) -> Result<Expr> {
+        match self.peek().clone() {
+            TokenKind::Minus => {
+                self.advance();
+                let operand = self.parse_primary()?;
+                Ok(Expr::UnaryOp {
+                    op: UnaryOp::Neg,
+                    operand: Box::new(operand),
+                })
+            }
+            TokenKind::Not => {
+                self.advance();
+                let operand = self.parse_primary()?;
+                Ok(Expr::UnaryOp {
+                    op: UnaryOp::Not,
+                    operand: Box::new(operand),
+                })
+            }
+            _ => self.parse_primary(),
+        }
+    }
+
+    fn parse_primary(&mut self) -> Result<Expr> {
+        match self.peek().clone() {
+            TokenKind::IntLit(n) => {
+                self.advance();
+                Ok(Expr::IntLit(n))
+            }
+            TokenKind::FloatLit(n) => {
+                self.advance();
+                Ok(Expr::FloatLit(n))
+            }
+            TokenKind::StringLit(s) => {
+                self.advance();
+                Ok(Expr::StringLit(s))
+            }
+            TokenKind::Ident(name) => {
+                self.advance();
+                if *self.peek() == TokenKind::LParen {
+                    // Function call
+                    self.advance();
+                    let mut args = Vec::new();
+                    if *self.peek() != TokenKind::RParen {
+                        args.push(self.parse_expr()?);
+                        while *self.peek() == TokenKind::Comma {
+                            self.advance();
+                            args.push(self.parse_expr()?);
+                        }
+                    }
+                    self.expect(&TokenKind::RParen)?;
+                    Ok(Expr::Call { name, args })
+                } else if *self.peek() == TokenKind::Assign {
+                    // Assignment
+                    self.advance();
+                    let value = self.parse_expr()?;
+                    Ok(Expr::Assign {
+                        name,
+                        value: Box::new(value),
+                    })
+                } else {
+                    Ok(Expr::Ident(name))
+                }
+            }
+            TokenKind::LParen => {
+                self.advance();
+                let expr = self.parse_expr()?;
+                self.expect(&TokenKind::RParen)?;
+                Ok(expr)
+            }
+            other => Err(CompileError::ParseError {
+                span: self.span(),
+                message: format!("Expected expression, found '{}'", other),
+            }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::Lexer;
+
+    fn parse(src: &str) -> Program {
+        let mut lexer = Lexer::new(src);
+        let tokens = lexer.tokenize().unwrap();
+        let mut parser = Parser::new(tokens);
+        parser.parse_program().unwrap()
+    }
+
+    #[test]
+    fn test_simple_function() {
+        let prog = parse("int main() { return 0; }");
+        assert_eq!(prog.functions.len(), 1);
+        assert_eq!(prog.functions[0].name, "main");
+        assert_eq!(prog.functions[0].return_type, Type::Int);
+    }
+
+    #[test]
+    fn test_arithmetic() {
+        let prog = parse("int main() { int x = 1 + 2 * 3; return x; }");
+        assert_eq!(prog.functions.len(), 1);
+    }
+
+    #[test]
+    fn test_if_else() {
+        let prog = parse(
+            "int main() { int x = 10; if (x > 5) { x = 1; } else { x = 0; } return x; }",
+        );
+        assert_eq!(prog.functions.len(), 1);
+    }
+
+    #[test]
+    fn test_while() {
+        let prog = parse("int main() { int i = 0; while (i < 10) { i = i + 1; } return i; }");
+        assert_eq!(prog.functions.len(), 1);
+    }
+}

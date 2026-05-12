@@ -1,0 +1,52 @@
+digraph AST_Structure {
+    rankdir=TB;
+    node [shape=box, style=filled, fillcolor=lightblue, fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9];
+
+    // Root
+    program [label="Program", fillcolor=lightyellow];
+
+    // Function
+    func [label="FuncDef\nname: fibonacci\nreturn_type: Int", fillcolor=lightgreen];
+
+    // Parameters
+    params [label="Params", fillcolor=lightcyan];
+    param1 [label="Param\nname: n\ntype: Int"];
+
+    // Body
+    body [label="Body (Block)"];
+
+    // If statement
+    if_stmt [label="If"];
+    cond [label="BinOp\nop: Le", fillcolor=wheat];
+    cond_left [label="Ident\nname: n"];
+    cond_right [label="IntLit\nvalue: 1"];
+
+    // Then body
+    then_body [label="Then Body"];
+    return_n [label="Return"];
+    return_n_val [label="Ident\nname: n"];
+
+    // Else body (empty)
+    else_body [label="Else Body\n(None)"];
+
+    // Return 0
+    return_0 [label="Return"];
+    return_0_val [label="IntLit\nvalue: 0"];
+
+    // Edges
+    program -> func;
+    func -> params;
+    func -> body;
+    params -> param1;
+    body -> if_stmt;
+    body -> return_0;
+    if_stmt -> cond;
+    if_stmt -> then_body;
+    if_stmt -> else_body;
+    cond -> cond_left;
+    cond -> cond_right;
+    then_body -> return_n;
+    return_n -> return_n_val;
+    return_0 -> return_0_val;
+}

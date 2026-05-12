@@ -1,0 +1,27 @@
+digraph CFG_Fibonacci {
+    rankdir=TB;
+    node [shape=box, style=filled, fillcolor=lightblue, fontname="Courier", fontsize=10];
+    edge [fontname="Arial", fontsize=9];
+
+    // Entry
+    entry [label="entry:\nFuncBegin fibonacci\nParam n", fillcolor=lightyellow];
+
+    // Block 1: Check n <= 1
+    block1 [label="block1:\nt0 = n <= 1\nCJump t0, fall, else_0"];
+
+    // Block 2: Return n (then branch)
+    block2 [label="block2:\nReturn n", fillcolor=lightgreen];
+
+    // Block 3: else_0
+    block3 [label="else_0:\nReturn 0", fillcolor=lightgreen];
+
+    // Block 4: endif_1
+    block4 [label="endif_1:\nFuncEnd fibonacci", fillcolor=lightyellow];
+
+    // Edges
+    entry -> block1;
+    block1 -> block2 [label="true"];
+    block1 -> block3 [label="false"];
+    block2 -> block4;
+    block3 -> block4;
+}

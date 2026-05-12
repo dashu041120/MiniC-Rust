@@ -1,0 +1,36 @@
+digraph DFA_Minimization {
+    rankdir=LR;
+    node [shape=circle, fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9];
+
+    // Start state
+    start [shape=point];
+    start -> A;
+
+    // Original DFA (6 states)
+    subgraph cluster_original {
+        label="原始DFA (6个状态)";
+        style=filled;
+        fillcolor=lightyellow;
+
+        A [label="A"];
+        B [label="B"];
+        C [label="C"];
+        D [label="D", shape=doublecircle, fillcolor=lightgreen];
+        E [label="E", shape=doublecircle, fillcolor=lightgreen];
+        F [label="F", shape=doublecircle, fillcolor=lightgreen];
+
+        A -> B [label="a"];
+        A -> C [label="b"];
+        B -> D [label="a"];
+        B -> E [label="b"];
+        C -> F [label="a"];
+        C -> B [label="b"];
+        D -> D [label="a"];
+        D -> E [label="b"];
+        E -> D [label="a"];
+        E -> E [label="b"];
+        F -> D [label="a"];
+        F -> E [label="b"];
+    }
+}

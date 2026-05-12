@@ -1,0 +1,44 @@
+digraph CompilerArchitecture {
+    rankdir=TB;
+    node [shape=box, style=filled, fillcolor=lightblue, fontname="Arial"];
+    edge [fontname="Arial"];
+
+    // Source code
+    source [label="源代码\n(Source Code)", shape=ellipse, fillcolor=lightyellow];
+
+    // Lexer
+    lexer [label="词法分析器\n(Lexer)"];
+    tokens [label="记号流\n(Token Stream)", shape=parallelogram, fillcolor=lightgreen];
+
+    // Parser
+    parser [label="语法分析器\n(Parser)"];
+    ast [label="抽象语法树\n(AST)", shape=parallelogram, fillcolor=lightgreen];
+
+    // Semantic
+    semantic [label="语义分析器\n(Semantic Analyzer)"];
+    annotated_ast [label="带标注AST\n(Annotated AST)", shape=parallelogram, fillcolor=lightgreen];
+
+    // IR Gen
+    ir_gen [label="IR生成器\n(IR Generator)"];
+    ir [label="三地址码/四元式\n(Three-Address Code)", shape=parallelogram, fillcolor=lightgreen];
+
+    // Interpreter
+    interpreter [label="解释器\n(Interpreter)"];
+    output [label="执行结果\n(Output)", shape=ellipse, fillcolor=lightyellow];
+
+    // Edges
+    source -> lexer;
+    lexer -> tokens;
+    tokens -> parser;
+    parser -> ast;
+    ast -> semantic;
+    semantic -> annotated_ast;
+    annotated_ast -> ir_gen;
+    ir_gen -> ir;
+    ir -> interpreter;
+    interpreter -> output;
+
+    // Error path
+    semantic -> errors [label="错误", style=dashed];
+    errors [label="错误信息\n(Errors)", shape=ellipse, fillcolor=lightpink];
+}
