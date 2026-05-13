@@ -94,8 +94,9 @@
                             <button class="tab" data-tab="ast">语法树(AST)</button>
                             <button class="tab" data-tab="ir">中间代码(IR)</button>
                             <button class="tab" data-tab="quads">四元式(Quads)</button>
-                            <button class="tab" data-tab="cfg">流图(CFG)</button>
+                            <button class="tab" data-tab="cfg">优化前流图</button>
                             <button class="tab" data-tab="dag">基本块DAG</button>
+                            <button class="tab" data-tab="cfg-post">优化后流图</button>
                             <button class="tab" data-tab="bonus">数据流与循环</button>
                             <button class="tab" data-tab="trace">执行轨迹</button>
                         </div>
@@ -130,7 +131,22 @@
                         </div>
                         <div class="tab-content" id="tab-dag">
                             <div class="cfg-container" id="dag-container">
-                                <div class="cfg-placeholder">Compile a program to see the DAG</div>
+                                <div class="cfg-placeholder">请编译程序以查看基本块 DAG</div>
+                            </div>
+                            <div class="cfg-controls">
+                                <button class="btn btn-icon" id="dag-zoom-in">+</button>
+                                <button class="btn btn-icon" id="dag-zoom-out">−</button>
+                                <button class="btn btn-icon" id="dag-fit">Fit</button>
+                            </div>
+                        </div>
+                        <div class="tab-content" id="tab-cfg-post">
+                            <div class="cfg-container" id="cfg-post-container">
+                                <div class="cfg-placeholder">请编译程序以查看优化后流图 (Post-CFG)</div>
+                            </div>
+                            <div class="cfg-controls">
+                                <button class="btn btn-icon" id="cfg-post-zoom-in">+</button>
+                                <button class="btn btn-icon" id="cfg-post-zoom-out">−</button>
+                                <button class="btn btn-icon" id="cfg-post-fit">Fit</button>
                             </div>
                         </div>
                         <div class="tab-content" id="tab-bonus">

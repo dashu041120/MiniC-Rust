@@ -342,6 +342,37 @@ function updateDagZoom() {
   }
 }
 
+let cfgPostScale = 1.0;
+
+function showCFGPost(output) {
+  const container = document.getElementById('cfg-post-container');
+  if (output.includes('<svg')) {
+    container.innerHTML = output.substring(output.indexOf('<svg'));
+    const svg = container.querySelector('svg');
+    if (svg) {
+      cfgPostScale = 1.0;
+      svg.style.transition = 'width 0.2s, height 0.2s';
+      svg.dataset.origWidth = svg.getAttribute('width') || '100%';
+      svg.dataset.origHeight = svg.getAttribute('height') || '100%';
+      updateCfgPostZoom();
+    }
+  } else {
+    container.innerHTML = `<pre>${output}</pre>`;
+  }
+}
+
+function updateCfgPostZoom() {
+  const svg = document.querySelector('#cfg-post-container svg');
+  if (svg && svg.dataset.origWidth) {
+    const w = parseFloat(svg.dataset.origWidth);
+    const h = parseFloat(svg.dataset.origHeight);
+    const unitW = svg.dataset.origWidth.replace(/[0-9.]/g, '');
+    const unitH = svg.dataset.origHeight.replace(/[0-9.]/g, '');
+    svg.style.width = (w * cfgPostScale) + unitW;
+    svg.style.height = (h * cfgPostScale) + unitH;
+  }
+}
+
 function showBonus(output) {
   document.getElementById('bonus-output').textContent = output;
 }
@@ -349,6 +380,14 @@ function showBonus(output) {
 document.getElementById('cfg-zoom-in')?.addEventListener('click', () => { cfgScale *= 1.2; updateCfgZoom(); });
 document.getElementById('cfg-zoom-out')?.addEventListener('click', () => { cfgScale /= 1.2; updateCfgZoom(); });
 document.getElementById('cfg-fit')?.addEventListener('click', () => { cfgScale = 1.0; updateCfgZoom(); });
+
+document.getElementById('dag-zoom-in')?.addEventListener('click', () => { dagScale *= 1.2; updateDagZoom(); });
+document.getElementById('dag-zoom-out')?.addEventListener('click', () => { dagScale /= 1.2; updateDagZoom(); });
+document.getElementById('dag-fit')?.addEventListener('click', () => { dagScale = 1.0; updateDagZoom(); });
+
+document.getElementById('cfg-post-zoom-in')?.addEventListener('click', () => { cfgPostScale *= 1.2; updateCfgPostZoom(); });
+document.getElementById('cfg-post-zoom-out')?.addEventListener('click', () => { cfgPostScale /= 1.2; updateCfgPostZoom(); });
+document.getElementById('cfg-post-fit')?.addEventListener('click', () => { cfgPostScale = 1.0; updateCfgPostZoom(); });
 
 function showTrace(output) {
   traceSteps = [];
@@ -470,6 +509,7 @@ document.getElementById('btn-analyze-all').addEventListener('click', async () =>
     if (r.quads) showQuads(r.quads);
     if (r.cfg) showCFG(r.cfg);
     if (r.dag) showDAG(r.dag);
+    if (r.cfg_post) showCFGPost(r.cfg_post);
     if (r.bonus) showBonus(r.bonus);
     if (r.trace) showTrace(r.trace);
     if (r.json) showAST(r.json);
