@@ -49,11 +49,12 @@ function setupTabs(containerSel) {
 }
 setupTabs('body');
 
-// ── Syntax Highlighting ──
+// ── Syntax Highlighting & Squigglies ──
+let currentErrors = [];
+
 function highlight(code) {
   let html = '';
-  // Tokenizer regex
-  const regex = /(\/\/[^\n]*|"[^"]*"|\b(?:if|else|while|for|return|break|continue|print|input)\b|\b(?:int|float|void)\b|\b[a-zA-Z_]\w*(?=\s*\()|\b\d+(?:\.\d+)?\b|[+\-*/%=<>!&|]+)/g;
+  const regex = /(\/\/[^\n]*|"[^"]*"|'[^']*'|\b(?:if|else|while|do|for|return|break|continue|print|input|const)\b|\b(?:int|float|void|char)\b|\b[a-zA-Z_]\w*(?=\s*\()|\b\d+(?:\.\d+)?\b|[+\-*/%=<>!&|]+)/g;
   
   let lastIdx = 0;
   let match;
@@ -63,21 +64,42 @@ function highlight(code) {
     
     let token = match[0];
     const safeToken = token.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    let spanClass = '';
     
-    if (token.startsWith('//')) {
-      html += `<span class="syn-cmt">${safeToken}</span>`;
-    } else if (token.startsWith('"')) {
-      html += `<span class="syn-str">${safeToken}</span>`;
-    } else if (/^(if|else|while|for|return|break|continue|print|input)$/.test(token)) {
-      html += `<span class="syn-kw">${safeToken}</span>`;
-    } else if (/^(int|float|void)$/.test(token)) {
-      html += `<span class="syn-type">${safeToken}</span>`;
-    } else if (/^[a-zA-Z_]\w*$/.test(token)) {
-      html += `<span class="syn-fn">${safeToken}</span>`;
-    } else if (/^\d/.test(token)) {
-      html += `<span class="syn-num">${safeToken}</span>`;
-    } else if (/^[+\-*/%=<>!&|]+$/.test(token)) {
-      html += `<span class="syn-op">${safeToken}</span>`;
+    if (token.startsWith('//')) spanClass = 'syn-cmt';
+    else if (token.startsWith('"') || token.startsWith("'")) spanClass = 'syn-str';
+    else if (/^(if|else|while|do|for|return|break|continue|print|input|const)$/.test(token)) spanClass = 'syn-kw';
+    else if (/^(int|float|void|char)$/.test(token)) spanClass = 'syn-type';
+    else if (/^[a-zA-Z_]\w*$/.test(token)) spanClass = 'syn-fn';
+    else if (/^\d/.test(token)) spanClass = 'syn-num';
+    else if (/^[+\-*/%=<>!&|]+$/.test(token)) spanClass = 'syn-op';
+    
+    // Check if there is an error in this token (Semantic or parsing)
+    // To do this simply, we see if the token line/col or string matches any error.
+    let isError = false;
+    let errorMsg = '';
+    
+    // We compute line and col for the start of the token
+    const prefix = code.substring(0, match.index);
+    const line = prefix.split('\n').length;
+    
+    for (const err of currentErrors) {
+      // Lex/Parse error matches line number exactly
+      if (err.line === line && err.isSyntax) {
+         isError = true; errorMsg = err.msg; break;
+      }
+      // Semantic errors might not have line number, match by token word if it's an identifier or function
+      if (!err.isSyntax && (spanClass === '' || spanClass === 'syn-fn' || spanClass === 'syn-kw')) {
+         if (err.msg.includes(`'${token}'`) || err.msg.includes(` ${token} `)) {
+            isError = true; errorMsg = err.msg; break;
+         }
+      }
+    }
+    
+    if (isError) {
+      html += `<span class="${spanClass} error-squiggly" title="${errorMsg.replace(/"/g, '&quot;')}">${safeToken}</span>`;
+    } else if (spanClass) {
+      html += `<span class="${spanClass}">${safeToken}</span>`;
     } else {
       html += safeToken;
     }
@@ -97,16 +119,11 @@ const lineNums = document.getElementById('line-numbers');
 function updateEditor() {
   const code = editor.value;
   highlightEl.innerHTML = highlight(code) + '\n';
-  // Line numbers
   const lines = code.split('\n');
   const curLine = editor.value.substring(0, editor.selectionStart).split('\n').length;
-  lineNums.innerHTML = lines.map((_, i) =>
-    `<div${i + 1 === curLine ? ' class="current"' : ''}>${i + 1}</div>`
-  ).join('');
-  // Sync scroll
+  lineNums.innerHTML = lines.map((_, i) => `<div${i + 1 === curLine ? ' class="current"' : ''}>${i + 1}</div>`).join('');
   highlightEl.scrollTop = editor.scrollTop;
   highlightEl.scrollLeft = editor.scrollLeft;
-  // Cursor pos
   const col = editor.selectionStart - code.lastIndexOf('\n', editor.selectionStart - 1);
   document.getElementById('cursor-pos').textContent = `Ln ${curLine}, Col ${col}`;
   document.getElementById('file-modified').textContent = editor.dataset.original !== code ? '●' : '';
@@ -118,28 +135,158 @@ function realTimeCheck() {
   clearTimeout(checkTimeout);
   checkTimeout = setTimeout(async () => {
     try {
-      const r = await invoke('compile_ir', { source: editor.value });
+      const r = await invoke('compile_run', { source: editor.value });
       if (r.success) {
         setProblems([]);
-        setStatus('Ready');
+        setStatus('无错误');
+        currentErrors = [];
       } else {
-        setProblems(r.stderr.split('\n').filter(l => l.trim()));
-        setStatus('Errors found');
+        const errors = r.stderr.split('\n').filter(l => l.trim());
+        setProblems(errors);
+        setStatus('发现错误');
+        
+        currentErrors = errors.map(e => {
+            const m = e.match(/at (\d+):(\d+): (.*)/);
+            if (m) return { isSyntax: true, line: parseInt(m[1]), col: parseInt(m[2]), msg: e };
+            return { isSyntax: false, msg: e };
+        });
       }
-    } catch (e) {
-      // Ignore invoke errors in browser preview
-    }
+      // Re-highlight to show squigglies without moving cursor
+      highlightEl.innerHTML = highlight(editor.value) + '\n';
+    } catch (e) {}
   }, 600);
 }
 
-editor.addEventListener('input', updateEditor);
-editor.addEventListener('scroll', () => { highlightEl.scrollTop = editor.scrollTop; highlightEl.scrollLeft = editor.scrollLeft; lineNums.scrollTop = editor.scrollTop; });
-editor.addEventListener('click', updateEditor);
-editor.addEventListener('keyup', updateEditor);
+// Auto-complete variables & functions
+let autocompletePopup = document.createElement('div');
+autocompletePopup.className = 'autocomplete-popup';
+document.body.appendChild(autocompletePopup);
 
-// Auto-indent
+function getSuggestions(prefix) {
+  const code = editor.value;
+  const matches = [...code.matchAll(/\b(?:int|float|char|void|const)\s+([a-zA-Z_]\w*)/g)];
+  const funcs = [...code.matchAll(/\b([a-zA-Z_]\w*)\s*\(/g)];
+  let items = new Map();
+  matches.forEach(m => items.set(m[1], 'var'));
+  funcs.forEach(m => {
+      if (!/^(if|while|for|print|input)$/.test(m[1])) items.set(m[1], 'func');
+  });
+  
+  let res = [];
+  for (let [k, v] of items.entries()) {
+    if (k.startsWith(prefix) && k !== prefix) {
+      res.push({ label: k, kind: v });
+    }
+  }
+  return res;
+}
+
+let acSelectedIdx = 0;
+let acItems = [];
+let acPrefixLength = 0;
+
+function showAutocomplete() {
+  const s = editor.selectionStart;
+  const textBefore = editor.value.substring(0, s);
+  const match = textBefore.match(/[a-zA-Z_]\w*$/);
+  if (!match) {
+    autocompletePopup.style.display = 'none';
+    return;
+  }
+  
+  const prefix = match[0];
+  acItems = getSuggestions(prefix);
+  if (acItems.length === 0) {
+    autocompletePopup.style.display = 'none';
+    return;
+  }
+  
+  acPrefixLength = prefix.length;
+  acSelectedIdx = 0;
+  
+  // Position popup exactly over cursor roughly
+  const lines = textBefore.split('\n');
+  const col = lines[lines.length - 1].length;
+  const row = lines.length;
+  const rect = editor.getBoundingClientRect();
+  
+  // Approximate cursor position mapping (hack for textarea)
+  const lh = 22; // approx line height
+  const cw = 8.5; // approx char width
+  autocompletePopup.style.left = (rect.left + 50 + col * cw - editor.scrollLeft) + 'px';
+  autocompletePopup.style.top = (rect.top + row * lh - editor.scrollTop + 5) + 'px';
+  autocompletePopup.style.display = 'flex';
+  
+  renderAutocomplete();
+}
+
+function renderAutocomplete() {
+  autocompletePopup.innerHTML = acItems.map((item, i) => 
+    `<div class="autocomplete-item ${i === acSelectedIdx ? 'selected' : ''}" data-idx="${i}">
+      ${item.label} <span class="kind">${item.kind}</span>
+    </div>`
+  ).join('');
+}
+
+editor.addEventListener('input', () => {
+    updateEditor();
+    showAutocomplete();
+});
+
+editor.addEventListener('click', () => {
+    updateEditor();
+    autocompletePopup.style.display = 'none';
+});
+
 editor.addEventListener('keydown', e => {
-  if (e.key === 'Tab') {
+  if (autocompletePopup.style.display === 'flex') {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      acSelectedIdx = (acSelectedIdx + 1) % acItems.length;
+      renderAutocomplete();
+      return;
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      acSelectedIdx = (acSelectedIdx - 1 + acItems.length) % acItems.length;
+      renderAutocomplete();
+      return;
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      const s = editor.selectionStart;
+      const item = acItems[acSelectedIdx].label;
+      editor.value = editor.value.substring(0, s - acPrefixLength) + item + editor.value.substring(editor.selectionEnd);
+      editor.selectionStart = editor.selectionEnd = s - acPrefixLength + item.length;
+      autocompletePopup.style.display = 'none';
+      updateEditor();
+      return;
+    } else if (e.key === 'Escape') {
+      autocompletePopup.style.display = 'none';
+      return;
+    }
+  }
+
+  // Bracket completion
+  const brackets = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+  if (brackets[e.key]) {
+    e.preventDefault();
+    const s = editor.selectionStart;
+    const c = e.key;
+    const pair = brackets[c];
+    editor.value = editor.value.substring(0, s) + c + pair + editor.value.substring(editor.selectionEnd);
+    editor.selectionStart = editor.selectionEnd = s + 1;
+    updateEditor();
+    return;
+  }
+  if ([')', ']', '}', '"', "'"].includes(e.key)) {
+    const s = editor.selectionStart;
+    if (editor.value[s] === e.key) {
+      e.preventDefault();
+      editor.selectionStart = editor.selectionEnd = s + 1;
+      return;
+    }
+  }
+
+  if (e.key === 'Tab' && autocompletePopup.style.display !== 'flex') {
     e.preventDefault();
     const s = editor.selectionStart, end = editor.selectionEnd;
     editor.value = editor.value.substring(0, s) + '    ' + editor.value.substring(end);
@@ -151,17 +298,29 @@ editor.addEventListener('keydown', e => {
     const line = editor.value.substring(0, s).split('\n').pop();
     let indent = line.match(/^(\s*)/)[1];
     if (line.trimEnd().endsWith('{')) indent += '    ';
-    editor.value = editor.value.substring(0, s) + '\n' + indent + editor.value.substring(editor.selectionEnd);
-    editor.selectionStart = editor.selectionEnd = s + 1 + indent.length;
+    
+    const nextChar = editor.value[s];
+    if (line.trimEnd().endsWith('{') && nextChar === '}') {
+      const prevIndent = line.match(/^(\s*)/)[1];
+      editor.value = editor.value.substring(0, s) + '\n' + indent + '\n' + prevIndent + editor.value.substring(editor.selectionEnd);
+      editor.selectionStart = editor.selectionEnd = s + 1 + indent.length;
+    } else {
+      editor.value = editor.value.substring(0, s) + '\n' + indent + editor.value.substring(editor.selectionEnd);
+      editor.selectionStart = editor.selectionEnd = s + 1 + indent.length;
+    }
     updateEditor();
   }
 });
+
 editor.addEventListener('keyup', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      updateEditor();
+      autocompletePopup.style.display = 'none';
+  }
   if (e.key === '}') {
     const s = editor.selectionStart;
     const lines = editor.value.substring(0, s).split('\n');
     const line = lines[lines.length - 1];
-    // If the line is just spaces followed by '}', dedent it by 4 spaces
     if (/^\s+\}$/.test(line)) {
       const indent = line.match(/^(\s*)/)[1];
       if (indent.length >= 4) {
@@ -201,6 +360,37 @@ document.getElementById('example-select').addEventListener('change', e => {
     document.getElementById('file-name').textContent = ex.name + '.mini';
     updateEditor();
   }
+});
+
+// ── File Management ──
+document.getElementById('btn-open').addEventListener('click', async () => {
+    try {
+        const res = await invoke('open_file');
+        if (res) {
+            document.getElementById('file-name').textContent = res[0];
+            editor.value = res[1];
+            editor.dataset.original = res[1];
+            updateEditor();
+            document.getElementById('example-select').value = "";
+        }
+    } catch(e) {
+        console.error(e);
+        setStatus("打开失败: " + e);
+    }
+});
+
+document.getElementById('btn-save').addEventListener('click', async () => {
+    try {
+        const res = await invoke('save_file', { content: editor.value });
+        if (res) {
+            editor.dataset.original = editor.value;
+            updateEditor();
+            setStatus("保存成功");
+        }
+    } catch(e) {
+        console.error(e);
+        setStatus("保存失败: " + e);
+    }
 });
 
 // ── Compiler Commands ──

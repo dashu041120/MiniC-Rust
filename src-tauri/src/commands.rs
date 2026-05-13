@@ -259,3 +259,39 @@ pub fn load_example(name: String) -> Result<String, String> {
     let path = root.join("examples").join(format!("{}.mini", name));
     std::fs::read_to_string(&path).map_err(|e| format!("Failed to load example: {}", e))
 }
+#[tauri::command]
+pub fn open_file() -> Result<Option<(String, String)>, String> {
+    let file = FileDialog::new()
+        .add_filter("Mini-C", &["mini"])
+        .add_filter("All Files", &["*"])
+        .pick_file();
+
+    if let Some(path) = file {
+        match std::fs::read_to_string(&path) {
+            Ok(content) => Ok(Some((
+                path.file_name().unwrap_or_default().to_string_lossy().to_string(),
+                content,
+            ))),
+            Err(e) => Err(format!("Failed to read file: {}", e)),
+        }
+    } else {
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+pub fn save_file(content: String) -> Result<bool, String> {
+    let file = FileDialog::new()
+        .add_filter("Mini-C", &["mini"])
+        .add_filter("All Files", &["*"])
+        .save_file();
+
+    if let Some(path) = file {
+        match std::fs::write(&path, content) {
+            Ok(_) => Ok(true),
+            Err(e) => Err(format!("Failed to save file: {}", e)),
+        }
+    } else {
+        Ok(false)
+    }
+}

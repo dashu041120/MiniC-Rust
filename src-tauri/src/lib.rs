@@ -20,6 +20,8 @@ pub fn run() {
             commands::analyze_all,
             commands::list_examples,
             commands::load_example,
+            commands::open_file,
+            commands::save_file,
             log_scanner::build_automata,
             log_scanner::scan_log,
             ir_converter::convert_quads_to_ir,

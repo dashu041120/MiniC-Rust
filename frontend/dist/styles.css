@@ -194,3 +194,41 @@ body { display: grid; grid-template-columns: 80px 1fr; grid-template-rows: 1fr a
 /* Animations */
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 .page.active { animation: fadeIn 0.15s ease-out; }
+
+/* Editor Extras */
+.error-squiggly {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: var(--error);
+    text-decoration-thickness: 1.5px;
+    cursor: help;
+}
+
+.autocomplete-popup {
+    position: absolute;
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    display: none;
+    flex-direction: column;
+    z-index: 1000;
+    max-height: 200px;
+    overflow-y: auto;
+    min-width: 150px;
+}
+.autocomplete-item {
+    padding: 6px 12px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--on-surface);
+}
+.autocomplete-item:hover, .autocomplete-item.selected {
+    background: var(--surface-ch);
+}
+.autocomplete-item .kind {
+    float: right;
+    color: var(--primary);
+    font-size: 11px;
+}
