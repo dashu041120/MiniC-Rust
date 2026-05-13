@@ -233,6 +233,12 @@ editor.addEventListener('input', () => {
     showAutocomplete();
 });
 
+editor.addEventListener('scroll', () => {
+    highlightEl.scrollTop = editor.scrollTop;
+    highlightEl.scrollLeft = editor.scrollLeft;
+    lineNums.scrollTop = editor.scrollTop;
+});
+
 editor.addEventListener('click', () => {
     updateEditor();
     autocompletePopup.style.display = 'none';
