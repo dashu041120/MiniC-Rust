@@ -1,5 +1,6 @@
 pub mod gen;
 pub mod optimize;
+pub mod dag;
 
 use serde::{Deserialize, Serialize};
 use std::fmt;

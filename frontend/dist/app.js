@@ -311,6 +311,41 @@ function updateCfgZoom() {
   }
 }
 
+let dagScale = 1.0;
+
+function showDAG(output) {
+  const container = document.getElementById('dag-container');
+  if (output.includes('<svg')) {
+    container.innerHTML = output.substring(output.indexOf('<svg'));
+    const svg = container.querySelector('svg');
+    if (svg) {
+      dagScale = 1.0;
+      svg.style.transition = 'width 0.2s, height 0.2s';
+      svg.dataset.origWidth = svg.getAttribute('width') || '100%';
+      svg.dataset.origHeight = svg.getAttribute('height') || '100%';
+      updateDagZoom();
+    }
+  } else {
+    container.innerHTML = `<pre>${output}</pre>`;
+  }
+}
+
+function updateDagZoom() {
+  const svg = document.querySelector('#dag-container svg');
+  if (svg && svg.dataset.origWidth) {
+    const w = parseFloat(svg.dataset.origWidth);
+    const h = parseFloat(svg.dataset.origHeight);
+    const unitW = svg.dataset.origWidth.replace(/[0-9.]/g, '');
+    const unitH = svg.dataset.origHeight.replace(/[0-9.]/g, '');
+    svg.style.width = (w * dagScale) + unitW;
+    svg.style.height = (h * dagScale) + unitH;
+  }
+}
+
+function showBonus(output) {
+  document.getElementById('bonus-output').textContent = output;
+}
+
 document.getElementById('cfg-zoom-in')?.addEventListener('click', () => { cfgScale *= 1.2; updateCfgZoom(); });
 document.getElementById('cfg-zoom-out')?.addEventListener('click', () => { cfgScale /= 1.2; updateCfgZoom(); });
 document.getElementById('cfg-fit')?.addEventListener('click', () => { cfgScale = 1.0; updateCfgZoom(); });
@@ -434,6 +469,8 @@ document.getElementById('btn-analyze-all').addEventListener('click', async () =>
     if (r.ir) showIR(r.ir);
     if (r.quads) showQuads(r.quads);
     if (r.cfg) showCFG(r.cfg);
+    if (r.dag) showDAG(r.dag);
+    if (r.bonus) showBonus(r.bonus);
     if (r.trace) showTrace(r.trace);
     if (r.json) showAST(r.json);
     if (r.errors.length) setProblems(r.errors);

@@ -22,6 +22,8 @@ fn main() {
         eprintln!("  quads <file>      - Show quadruples");
         eprintln!("  tokens <file>     - Show tokens");
         eprintln!("  cfg <file>        - Show control flow graph (DOT format)");
+        eprintln!("  dag <file>        - Show DAGs for basic blocks (DOT format)");
+        eprintln!("  bonus <file>      - Run bonus analysis (Liveness, Loops)");
         eprintln!("  trace <file>      - Run with execution trace");
         eprintln!("  json <file>       - Export IR as JSON");
         process::exit(1);
@@ -41,6 +43,8 @@ fn main() {
         "quads" => cmd_quads(filename),
         "tokens" => cmd_tokens(filename),
         "cfg" => cmd_cfg(filename),
+        "dag" => cmd_dag(filename),
+        "bonus" => cmd_bonus(filename),
         "trace" => cmd_trace(filename),
         "json" => cmd_json(filename),
         _ => {
@@ -136,6 +140,46 @@ fn cmd_cfg(filename: &str) {
         Ok(ir) => {
             let cfg = ir::optimize::Cfg::from_ir(&ir);
             println!("{}", cfg.to_dot());
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
+fn cmd_dag(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(mut ir) => {
+            ir::optimize::constant_fold(&mut ir);
+            ir::optimize::algebraic_simplify(&mut ir);
+            let cfg = ir::optimize::Cfg::from_ir(&ir);
+            println!("{}", ir::dag::generate_dags_dot(&cfg));
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
+fn cmd_bonus(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(mut ir) => {
+            ir::optimize::constant_fold(&mut ir);
+            ir::optimize::algebraic_simplify(&mut ir);
+            let cfg = ir::optimize::Cfg::from_ir(&ir);
+            println!("{}", ir::dag::generate_bonus_report(&cfg));
         }
         Err(e) => {
             eprintln!("Error: {}", e);

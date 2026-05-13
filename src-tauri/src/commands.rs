@@ -95,6 +95,8 @@ pub struct AnalyzeAllResult {
     pub ir: Option<String>,
     pub quads: Option<String>,
     pub cfg: Option<String>,
+    pub dag: Option<String>,
+    pub bonus: Option<String>,
     pub trace: Option<String>,
     pub json: Option<String>,
     pub errors: Vec<String>,
@@ -197,13 +199,13 @@ fn dot_to_svg(dot_str: &str) -> String {
 #[tauri::command]
 pub fn analyze_all(source: String) -> AnalyzeAllResult {
     let mut result = AnalyzeAllResult {
-        tokens: None, ir: None, quads: None, cfg: None, trace: None, json: None,
+        tokens: None, ir: None, quads: None, cfg: None, dag: None, bonus: None, trace: None, json: None,
         errors: Vec::new(),
     };
     
     for (cmd, field) in [
         ("tokens", "tokens"), ("ir", "ir"), ("quads", "quads"),
-        ("cfg", "cfg"), ("trace", "trace"), ("json", "json"),
+        ("cfg", "cfg"), ("dag", "dag"), ("bonus", "bonus"), ("trace", "trace"), ("json", "json"),
     ] {
         match run_minic(cmd, &source) {
             Ok((stdout, _)) => {
@@ -212,6 +214,8 @@ pub fn analyze_all(source: String) -> AnalyzeAllResult {
                     "ir" => result.ir = Some(stdout),
                     "quads" => result.quads = Some(stdout),
                     "cfg" => result.cfg = Some(dot_to_svg(&stdout)),
+                    "dag" => result.dag = Some(dot_to_svg(&stdout)),
+                    "bonus" => result.bonus = Some(stdout),
                     "trace" => result.trace = Some(stdout),
                     "json" => result.json = Some(stdout),
                     _ => {}

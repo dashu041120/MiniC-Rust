@@ -95,6 +95,8 @@
                             <button class="tab" data-tab="ir">IR</button>
                             <button class="tab" data-tab="quads">Quads</button>
                             <button class="tab" data-tab="cfg">CFG</button>
+                            <button class="tab" data-tab="dag">DAG</button>
+                            <button class="tab" data-tab="bonus">Bonus</button>
                             <button class="tab" data-tab="trace">Trace</button>
                         </div>
                         <div class="tab-content active" id="tab-tokens">
@@ -125,6 +127,14 @@
                                 <button class="btn btn-icon" id="cfg-zoom-out">−</button>
                                 <button class="btn btn-icon" id="cfg-fit">Fit</button>
                             </div>
+                        </div>
+                        <div class="tab-content" id="tab-dag">
+                            <div class="cfg-container" id="dag-container">
+                                <div class="cfg-placeholder">Compile a program to see the DAG</div>
+                            </div>
+                        </div>
+                        <div class="tab-content" id="tab-bonus">
+                            <pre class="output-text" id="bonus-output">Compile a program to see Bonus Analysis</pre>
                         </div>
                         <div class="tab-content" id="tab-trace">
                             <div class="trace-controls">
