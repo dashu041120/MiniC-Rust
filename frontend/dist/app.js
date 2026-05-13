@@ -208,7 +208,7 @@ function setOutput(text) { document.getElementById('output-text').textContent = 
 function setProblems(errors) {
   const el = document.getElementById('problems-list');
   if (!errors || errors.length === 0) {
-    el.innerHTML = '<div class="problem-empty">No problems detected.</div>';
+    el.innerHTML = '<div class="problem-empty">未检测到任何问题。</div>';
     return;
   }
   el.innerHTML = errors.map(e => {
@@ -220,7 +220,7 @@ function setProblems(errors) {
 function setStatus(text) { document.getElementById('status-text').textContent = text; }
 
 document.getElementById('btn-run').addEventListener('click', async () => {
-  setOutput('Running...\n'); setProblems([]); setStatus('Running...');
+  setOutput('运行中...\n'); setProblems([]); setStatus('运行中...');
   // Switch to output tab
   document.querySelector('#bottom-tabs .tab[data-tab="output"]').click();
   try {
@@ -228,15 +228,15 @@ document.getElementById('btn-run').addEventListener('click', async () => {
     setOutput(r.stdout + (r.stderr ? '\n' + r.stderr : ''));
     if (!r.success) setProblems(r.stderr.split('\n').filter(l => l.trim()));
     setStatus(r.success ? 'Run completed' : 'Run failed');
-  } catch (e) { setOutput('Error: ' + e); setProblems([String(e)]); setStatus('Error'); }
+  } catch (e) { setOutput('Error: ' + e); setProblems([String(e)]); setStatus('错误'); }
 });
 
 document.getElementById('btn-check').addEventListener('click', async () => {
   setStatus('Checking...');
   try {
     const r = await invoke('compile_run', { source: editor.value });
-    if (r.success) { setProblems([]); setStatus('No errors'); }
-    else { setProblems(r.stderr.split('\n').filter(l => l.trim())); setStatus('Errors found'); }
+    if (r.success) { setProblems([]); setStatus('无错误'); }
+    else { setProblems(r.stderr.split('\n').filter(l => l.trim())); setStatus('发现错误'); }
     document.querySelector('#bottom-tabs .tab[data-tab="problems"]').click();
   } catch (e) { setProblems([String(e)]); setStatus('Error'); }
 });
@@ -445,14 +445,14 @@ document.getElementById('trace-next').addEventListener('click', () => gotoTrace(
 document.getElementById('trace-last').addEventListener('click', () => gotoTrace(traceSteps.length - 1));
 
 async function runAnalysis(cmd) {
-  setStatus(`Analyzing (${cmd})...`);
+  setStatus(`正在分析 (${cmd})...`);
   try {
     const fn = { tokens: 'compile_tokens', ir: 'compile_ir', quads: 'compile_quads', cfg: 'compile_cfg', trace: 'compile_trace', json: 'compile_json' }[cmd];
     const r = await invoke(fn, { source: editor.value });
-    if (!r.success) { setProblems(r.stderr.split('\n').filter(l => l.trim())); setStatus('Error'); return; }
+    if (!r.success) { setProblems(r.stderr.split('\n').filter(l => l.trim())); setStatus('错误'); return; }
     ({ tokens: showTokens, ir: showIR, quads: showQuads, cfg: showCFG, trace: showTrace, json: showAST })[cmd](r.stdout);
     setStatus(`${cmd} complete`);
-  } catch (e) { setProblems([String(e)]); setStatus('Error'); }
+  } catch (e) { setProblems([String(e)]); setStatus('错误'); }
 }
 
 document.getElementById('btn-tokens').addEventListener('click', () => runAnalysis('tokens'));
@@ -462,7 +462,7 @@ document.getElementById('btn-cfg').addEventListener('click', () => runAnalysis('
 document.getElementById('btn-trace').addEventListener('click', () => runAnalysis('trace'));
 
 document.getElementById('btn-analyze-all').addEventListener('click', async () => {
-  setStatus('Analyzing all...');
+  setStatus('一键分析中...');
   try {
     const r = await invoke('analyze_all', { source: editor.value });
     if (r.tokens) showTokens(r.tokens);
@@ -474,8 +474,8 @@ document.getElementById('btn-analyze-all').addEventListener('click', async () =>
     if (r.trace) showTrace(r.trace);
     if (r.json) showAST(r.json);
     if (r.errors.length) setProblems(r.errors);
-    setStatus('Analysis complete');
-  } catch (e) { setProblems([String(e)]); setStatus('Error'); }
+    setStatus('分析完成');
+  } catch (e) { setProblems([String(e)]); setStatus('错误'); }
 });
 
 // ── Log Scanner ──

@@ -16,15 +16,15 @@
         <div class="nav-items">
             <button class="nav-item active" data-page="ide" id="nav-ide">
                 <span class="nav-icon">⌨</span>
-                <span class="nav-label">IDE &amp;<br>Visualizer</span>
+                <span class="nav-label">IDE与<br>可视化</span>
             </button>
             <button class="nav-item" data-page="log-scanner" id="nav-log">
                 <span class="nav-icon">📋</span>
-                <span class="nav-label">4.1 Log<br>Scanner</span>
+                <span class="nav-label">4.1 词法<br>日志扫描</span>
             </button>
             <button class="nav-item" data-page="ir-converter" id="nav-ir">
                 <span class="nav-icon">⚙</span>
-                <span class="nav-label">4.2 IR<br>Converter</span>
+                <span class="nav-label">4.2 四元式<br>转换器</span>
             </button>
         </div>
         <div class="nav-footer">v1.0</div>
@@ -34,7 +34,7 @@
     <main id="main-content">
         <!-- Top Bar -->
         <header id="top-bar" class="top-bar">
-            <h1 id="page-title" class="top-bar-title">IDE & Visualizer</h1>
+            <h1 id="page-title" class="top-bar-title">IDE与可视化</h1>
             <div class="top-bar-actions"></div>
         </header>
 
@@ -45,27 +45,27 @@
                 <!-- IDE Toolbar -->
                 <div class="toolbar" id="ide-toolbar">
                     <div class="toolbar-group">
-                        <label class="toolbar-label">Example:</label>
+                        <label class="toolbar-label">范例:</label>
                         <select id="example-select" class="select"></select>
                     </div>
                     <div class="toolbar-group">
-                        <button class="btn btn-outline" id="btn-open">Open</button>
-                        <button class="btn btn-outline" id="btn-save">Save</button>
+                        <button class="btn btn-outline" id="btn-open">打开</button>
+                        <button class="btn btn-outline" id="btn-save">保存</button>
                     </div>
                     <div class="toolbar-divider"></div>
                     <div class="toolbar-group">
-                        <button class="btn btn-primary" id="btn-run">▶ Run</button>
-                        <button class="btn btn-error" id="btn-stop" disabled>Stop</button>
-                        <button class="btn btn-tonal" id="btn-check">Check</button>
+                        <button class="btn btn-primary" id="btn-run">▶ 运行</button>
+                        <button class="btn btn-error" id="btn-stop" disabled>停止</button>
+                        <button class="btn btn-tonal" id="btn-check">检查</button>
                     </div>
                     <div class="toolbar-divider"></div>
                     <div class="toolbar-group">
-                        <button class="btn btn-primary" id="btn-analyze-all">Analyze All</button>
-                        <button class="btn btn-outline" id="btn-tokens">Tokens</button>
-                        <button class="btn btn-outline" id="btn-ir">IR</button>
-                        <button class="btn btn-outline" id="btn-quads">Quads</button>
-                        <button class="btn btn-outline" id="btn-cfg">CFG</button>
-                        <button class="btn btn-outline" id="btn-trace">Trace</button>
+                        <button class="btn btn-primary" id="btn-analyze-all">一键分析</button>
+                        <button class="btn btn-outline" id="btn-tokens">词法(Tokens)</button>
+                        <button class="btn btn-outline" id="btn-ir">中间代码(IR)</button>
+                        <button class="btn btn-outline" id="btn-quads">四元式(Quads)</button>
+                        <button class="btn btn-outline" id="btn-cfg">流图(CFG)</button>
+                        <button class="btn btn-outline" id="btn-trace">执行轨迹(Trace)</button>
                     </div>
                 </div>
 
@@ -90,18 +90,18 @@
                     <!-- Visualization Panel -->
                     <div class="viz-panel" id="viz-panel">
                         <div class="tab-bar" id="viz-tabs">
-                            <button class="tab active" data-tab="tokens">Tokens</button>
-                            <button class="tab" data-tab="ast">AST</button>
-                            <button class="tab" data-tab="ir">IR</button>
-                            <button class="tab" data-tab="quads">Quads</button>
-                            <button class="tab" data-tab="cfg">CFG</button>
-                            <button class="tab" data-tab="dag">DAG</button>
-                            <button class="tab" data-tab="bonus">Bonus</button>
-                            <button class="tab" data-tab="trace">Trace</button>
+                            <button class="tab active" data-tab="tokens">词法流(Tokens)</button>
+                            <button class="tab" data-tab="ast">语法树(AST)</button>
+                            <button class="tab" data-tab="ir">中间代码(IR)</button>
+                            <button class="tab" data-tab="quads">四元式(Quads)</button>
+                            <button class="tab" data-tab="cfg">流图(CFG)</button>
+                            <button class="tab" data-tab="dag">基本块DAG</button>
+                            <button class="tab" data-tab="bonus">数据流与循环</button>
+                            <button class="tab" data-tab="trace">执行轨迹</button>
                         </div>
                         <div class="tab-content active" id="tab-tokens">
                             <table class="data-table" id="token-table">
-                                <thead><tr><th>Line</th><th>Col</th><th>Token</th></tr></thead>
+                                <thead><tr><th>行</th><th>列</th><th>Token 内容</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                         </div>
@@ -113,7 +113,7 @@
                         </div>
                         <div class="tab-content" id="tab-quads">
                             <table class="data-table" id="quad-table">
-                                <thead><tr><th>Idx</th><th>Op</th><th>Arg1</th><th>Arg2</th><th>Result</th></tr></thead>
+                                <thead><tr><th>索引</th><th>操作符(Op)</th><th>参数1(Arg1)</th><th>参数2(Arg2)</th><th>结果(Result)</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                         </div>
@@ -146,10 +146,10 @@
                             </div>
                             <div class="trace-split">
                                 <table class="data-table" id="trace-table">
-                                    <thead><tr><th>PC</th><th>Instruction</th><th>Output</th><th>Variables</th></tr></thead>
+                                    <thead><tr><th>PC</th><th>指令(Instruction)</th><th>输出(Output)</th><th>环境/寄存器(Variables)</th></tr></thead>
                                     <tbody></tbody>
                                 </table>
-                                <div class="trace-vars" id="trace-vars">(no variables)</div>
+                                <div class="trace-vars" id="trace-vars">(无变量)</div>
                             </div>
                         </div>
                     </div>
@@ -159,15 +159,15 @@
                 <div class="resizer resizer-v" id="resizer-v"></div>
                 <div class="bottom-panel" id="bottom-panel">
                     <div class="tab-bar" id="bottom-tabs">
-                        <button class="tab active" data-tab="output">Output</button>
-                        <button class="tab" data-tab="problems">Problems</button>
+                        <button class="tab active" data-tab="output">输出(Output)</button>
+                        <button class="tab" data-tab="problems">问题诊断(Problems)</button>
                     </div>
                     <div class="tab-content active" id="tab-output">
                         <pre class="output-text" id="output-text"></pre>
                     </div>
                     <div class="tab-content" id="tab-problems">
                         <div class="problems-list" id="problems-list">
-                            <div class="problem-empty">No problems detected.</div>
+                            <div class="problem-empty">未检测到任何问题。</div>
                         </div>
                     </div>
                 </div>
@@ -176,23 +176,23 @@
             <!-- Log Scanner Page -->
             <div id="page-log-scanner" class="page">
                 <div class="page-tabs" id="log-tabs">
-                    <button class="tab active" data-tab="log-patterns">Patterns</button>
-                    <button class="tab" data-tab="log-scanner">Scanner</button>
-                    <button class="tab" data-tab="log-nfa">NFA</button>
-                    <button class="tab" data-tab="log-dfa">DFA</button>
+                    <button class="tab active" data-tab="log-patterns">正则模式(Patterns)</button>
+                    <button class="tab" data-tab="log-scanner">扫描器(Scanner)</button>
+                    <button class="tab" data-tab="log-nfa">非确定有限状态自动机(NFA)</button>
+                    <button class="tab" data-tab="log-dfa">确定有限状态自动机(DFA)</button>
                 </div>
 
                 <!-- Patterns Tab -->
                 <div class="tab-content active" id="tab-log-patterns">
                     <div class="section-card">
-                        <h3 class="section-title">Regex Patterns</h3>
+                        <h3 class="section-title">正则表达式列表</h3>
                         <table class="data-table" id="pattern-table">
-                            <thead><tr><th>Keyword</th><th>Regex</th><th>Example</th></tr></thead>
+                            <thead><tr><th>关键字(Keyword)</th><th>正则表达式(Regex)</th><th>匹配示例(Example)</th></tr></thead>
                             <tbody></tbody>
                         </table>
                         <div class="section-footer">
                             <span id="automata-stats" class="stats-text"></span>
-                            <button class="btn btn-primary" id="btn-rebuild">Rebuild Automata</button>
+                            <button class="btn btn-primary" id="btn-rebuild">重建自动机</button>
                         </div>
                     </div>
                 </div>
@@ -202,16 +202,16 @@
                     <div class="split-h">
                         <div class="panel">
                             <div class="panel-toolbar">
-                                <button class="btn btn-outline" id="btn-load-log-example">Load Example</button>
-                                <button class="btn btn-outline" id="btn-open-log">Open Log</button>
+                                <button class="btn btn-outline" id="btn-load-log-example">加载示例日志</button>
+                                <button class="btn btn-outline" id="btn-open-log">打开日志文件</button>
                             </div>
-                            <textarea id="log-input" class="code-editor simple-editor" placeholder="Paste log text here..." spellcheck="false"></textarea>
-                            <button class="btn btn-primary full-width" id="btn-scan">Scan</button>
+                            <textarea id="log-input" class="code-editor simple-editor" placeholder="在此处粘贴日志文本..." spellcheck="false"></textarea>
+                            <button class="btn btn-primary full-width" id="btn-scan">执行扫描</button>
                         </div>
                         <div class="resizer resizer-h"></div>
                         <div class="panel">
                             <table class="data-table" id="scan-result-table">
-                                <thead><tr><th>Line</th><th>Keyword</th><th>Matched</th><th>Start</th><th>End</th></tr></thead>
+                                <thead><tr><th>行号</th><th>关键字</th><th>匹配内容</th><th>起始</th><th>结束</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                             <span id="scan-info" class="stats-text"></span>
@@ -222,7 +222,7 @@
                 <!-- NFA Tab -->
                 <div class="tab-content" id="tab-log-nfa">
                     <table class="data-table" id="nfa-table">
-                        <thead><tr><th>State</th><th>Input</th><th>Target</th><th>Type</th></tr></thead>
+                        <thead><tr><th>状态(State)</th><th>输入(Input)</th><th>目标(Target)</th><th>类型(Type)</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div>
@@ -230,8 +230,8 @@
                 <!-- DFA Tab -->
                 <div class="tab-content" id="tab-log-dfa">
                     <div class="page-tabs" id="dfa-sub-tabs">
-                        <button class="tab active" data-tab="dfa-original">Original DFA</button>
-                        <button class="tab" data-tab="dfa-minimized">Minimized DFA</button>
+                        <button class="tab active" data-tab="dfa-original">原始 DFA</button>
+                        <button class="tab" data-tab="dfa-minimized">最小化 DFA</button>
                     </div>
                     <div class="tab-content active" id="tab-dfa-original">
                         <div id="dfa-original-container" class="table-scroll"></div>
@@ -245,46 +245,46 @@
             <!-- IR Converter Page -->
             <div id="page-ir-converter" class="page">
                 <div class="page-tabs" id="ir-tabs">
-                    <button class="tab active" data-tab="ir-converter">Converter</button>
-                    <button class="tab" data-tab="ir-docs">Documentation</button>
+                    <button class="tab active" data-tab="ir-converter">四元式转换</button>
+                    <button class="tab" data-tab="ir-docs">任务说明与文档</button>
                 </div>
 
                 <!-- Converter Tab -->
                 <div class="tab-content active" id="tab-ir-converter">
                     <div class="toolbar">
                         <div class="toolbar-group">
-                            <label class="toolbar-label">Example:</label>
+                            <label class="toolbar-label">范例:</label>
                             <select id="ir-example-select" class="select"></select>
-                            <button class="btn btn-outline" id="btn-load-ir">Load</button>
-                            <button class="btn btn-outline" id="btn-open-ir">Open</button>
+                            <button class="btn btn-outline" id="btn-load-ir">加载</button>
+                            <button class="btn btn-outline" id="btn-open-ir">打开</button>
                         </div>
                     </div>
                     <div class="split-h">
                         <div class="panel">
-                            <div class="panel-header">Quadruples (format: N: (op, arg1, arg2, result))</div>
-                            <textarea id="quad-input" class="code-editor simple-editor" placeholder="Enter quadruples here..." spellcheck="false"></textarea>
+                            <div class="panel-header">四元式输入区 (格式: N: (op, arg1, arg2, result))</div>
+                            <textarea id="quad-input" class="code-editor simple-editor" placeholder="在此输入四元式文本..." spellcheck="false"></textarea>
                             <div class="panel-actions">
-                                <button class="btn btn-primary" id="btn-convert">Convert</button>
-                                <button class="btn btn-outline" id="btn-clear-ir">Clear</button>
+                                <button class="btn btn-primary" id="btn-convert">转换为 LLVM IR</button>
+                                <button class="btn btn-outline" id="btn-clear-ir">清空</button>
                             </div>
                         </div>
                         <div class="resizer resizer-h"></div>
                         <div class="panel">
                             <div class="split-v">
                                 <div class="panel">
-                                    <div class="panel-header">LLVM IR Output</div>
+                                    <div class="panel-header">LLVM IR 输出结果</div>
                                     <pre class="ir-output" id="llvm-ir-output"></pre>
                                 </div>
                                 <div class="resizer resizer-v"></div>
                                 <div class="panel">
-                                    <div class="panel-header">Conversion Steps</div>
+                                    <div class="panel-header">转换过程分析</div>
                                     <pre class="steps-output" id="steps-output"></pre>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <table class="data-table" id="ir-quad-table">
-                        <thead><tr><th>Index</th><th>Op</th><th>Arg1</th><th>Arg2</th><th>Result</th></tr></thead>
+                        <thead><tr><th>索引</th><th>操作符(Op)</th><th>参数1</th><th>参数2</th><th>结果</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div>
@@ -299,7 +299,7 @@
 
     <!-- Status Bar -->
     <footer id="status-bar" class="status-bar">
-        <span id="status-text">Ready</span>
+        <span id="status-text">准备就绪</span>
         <span id="cursor-pos"></span>
     </footer>
 
