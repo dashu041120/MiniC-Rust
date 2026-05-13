@@ -183,13 +183,16 @@ impl Lexer {
             "int" => TokenKind::Int,
             "float" => TokenKind::Float,
             "void" => TokenKind::Void,
+            "char" => TokenKind::Char,
             "if" => TokenKind::If,
             "else" => TokenKind::Else,
             "while" => TokenKind::While,
             "for" => TokenKind::For,
+            "do" => TokenKind::Do,
             "return" => TokenKind::Return,
             "break" => TokenKind::Break,
             "continue" => TokenKind::Continue,
+            "const" => TokenKind::Const,
             "print" => TokenKind::Print,
             "input" => TokenKind::Input,
             _ => TokenKind::Ident(ident),
@@ -335,6 +338,44 @@ impl Lexer {
                 }
                 '"' => {
                     tokens.push(self.read_string()?);
+                }
+                '\'' => {
+                    // Char literal: 'x' or '\n' etc.
+                    self.advance(); // skip opening quote
+                    let ch = match self.peek() {
+                        Some('\\') => {
+                            self.advance();
+                            match self.peek() {
+                                Some('n') => { self.advance(); '\n' }
+                                Some('t') => { self.advance(); '\t' }
+                                Some('\\') => { self.advance(); '\\' }
+                                Some('\'') => { self.advance(); '\'' }
+                                Some('0') => { self.advance(); '\0' }
+                                Some(c) => { self.advance(); c }
+                                None => {
+                                    return Err(CompileError::LexError {
+                                        span,
+                                        message: "Unterminated char literal".to_string(),
+                                    });
+                                }
+                            }
+                        }
+                        Some(c) => { self.advance(); c }
+                        None => {
+                            return Err(CompileError::LexError {
+                                span,
+                                message: "Unterminated char literal".to_string(),
+                            });
+                        }
+                    };
+                    if self.peek() != Some('\'') {
+                        return Err(CompileError::LexError {
+                            span,
+                            message: "Unterminated char literal".to_string(),
+                        });
+                    }
+                    self.advance(); // skip closing quote
+                    tokens.push(Token::new(TokenKind::CharLit(ch), span));
                 }
                 _ if ch.is_ascii_digit() => {
                     tokens.push(self.read_number());

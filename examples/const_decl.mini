@@ -1,0 +1,23 @@
+// Constant declarations and type system test
+int main() {
+    const int MAX = 100;
+    const int MIN = 0;
+
+    int x = MAX;
+    print(x);     // Expected: 100
+
+    int y = MIN;
+    print(y);     // Expected: 0
+
+    // Const used in expressions
+    int range = MAX - MIN;
+    print(range); // Expected: 100
+
+    // Nested scope with const
+    {
+        const int LOCAL_CONST = 42;
+        print(LOCAL_CONST); // Expected: 42
+    }
+
+    return 0;
+}

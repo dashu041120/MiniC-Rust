@@ -1,0 +1,24 @@
+// do-while loop test
+int main() {
+    int i = 1;
+    int sum = 0;
+
+    // Basic do-while: always executes at least once
+    do {
+        sum = sum + i;
+        i = i + 1;
+    } while (i <= 5);
+    print(sum);   // Expected: 15 (1+2+3+4+5)
+
+    // do-while with break
+    int j = 0;
+    do {
+        if (j == 3) {
+            break;
+        }
+        j = j + 1;
+    } while (j < 100);
+    print(j);     // Expected: 3
+
+    return 0;
+}

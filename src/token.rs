@@ -27,6 +27,7 @@ pub enum TokenKind {
     IntLit(i64),
     FloatLit(f64),
     StringLit(String),
+    CharLit(char),
 
     // Identifier
     Ident(String),
@@ -35,13 +36,16 @@ pub enum TokenKind {
     Int,
     Float,
     Void,
+    Char,
     If,
     Else,
     While,
     For,
+    Do,
     Return,
     Break,
     Continue,
+    Const,
     Print,
     Input,
 
@@ -84,17 +88,21 @@ impl fmt::Display for TokenKind {
             TokenKind::IntLit(n) => write!(f, "{}", n),
             TokenKind::FloatLit(n) => write!(f, "{}", n),
             TokenKind::StringLit(s) => write!(f, "\"{}\"", s),
+            TokenKind::CharLit(c) => write!(f, "'{}'", c),
             TokenKind::Ident(s) => write!(f, "{}", s),
             TokenKind::Int => write!(f, "int"),
             TokenKind::Float => write!(f, "float"),
             TokenKind::Void => write!(f, "void"),
+            TokenKind::Char => write!(f, "char"),
             TokenKind::If => write!(f, "if"),
             TokenKind::Else => write!(f, "else"),
             TokenKind::While => write!(f, "while"),
             TokenKind::For => write!(f, "for"),
+            TokenKind::Do => write!(f, "do"),
             TokenKind::Return => write!(f, "return"),
             TokenKind::Break => write!(f, "break"),
             TokenKind::Continue => write!(f, "continue"),
+            TokenKind::Const => write!(f, "const"),
             TokenKind::Print => write!(f, "print"),
             TokenKind::Input => write!(f, "input"),
             TokenKind::Plus => write!(f, "+"),
@@ -134,13 +142,16 @@ impl TokenKind {
             TokenKind::Int
                 | TokenKind::Float
                 | TokenKind::Void
+                | TokenKind::Char
                 | TokenKind::If
                 | TokenKind::Else
                 | TokenKind::While
                 | TokenKind::For
+                | TokenKind::Do
                 | TokenKind::Return
                 | TokenKind::Break
                 | TokenKind::Continue
+                | TokenKind::Const
                 | TokenKind::Print
                 | TokenKind::Input
         )

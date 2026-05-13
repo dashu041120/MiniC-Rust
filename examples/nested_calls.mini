@@ -1,0 +1,39 @@
+// Nested function calls and multi-function program test
+int add(int a, int b) {
+    return a + b;
+}
+
+int multiply(int a, int b) {
+    return a * b;
+}
+
+int square(int x) {
+    return multiply(x, x);
+}
+
+int sum_of_squares(int a, int b) {
+    return add(square(a), square(b));
+}
+
+int main() {
+    // Direct function calls
+    int r1 = add(3, 4);
+    print(r1);    // Expected: 7
+
+    int r2 = multiply(5, 6);
+    print(r2);    // Expected: 30
+
+    // Nested function call
+    int r3 = square(4);
+    print(r3);    // Expected: 16
+
+    // Deeply nested
+    int r4 = sum_of_squares(3, 4);
+    print(r4);    // Expected: 25 (9 + 16)
+
+    // Function result in expression
+    int r5 = add(1, 2) + multiply(3, 4);
+    print(r5);    // Expected: 15 (3 + 12)
+
+    return 0;
+}

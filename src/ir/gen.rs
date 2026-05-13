@@ -96,6 +96,16 @@ impl IrGenerator {
                 }
                 Ok(None)
             }
+            Stmt::ConstDecl { typ: _, name, init } => {
+                let val = self.gen_expr(init)?;
+                self.emit(Instruction::new(
+                    IrOp::Assign,
+                    Some(val),
+                    None,
+                    Some(Value::Var(name.clone())),
+                ));
+                Ok(None)
+            }
             Stmt::ExprStmt(expr) => {
                 self.gen_expr(expr)?;
                 Ok(None)
@@ -206,6 +216,51 @@ impl IrGenerator {
                 self.emit(Instruction::new(
                     IrOp::Label,
                     Some(Value::Label(end_label.clone())),
+                    None,
+                    None,
+                ));
+
+                self.break_labels.pop();
+                self.continue_labels.pop();
+                Ok(None)
+            }
+            Stmt::DoWhile { body, cond } => {
+                let loop_label = self.new_label("doloop");
+                let end_label = self.new_label("enddowhile");
+                let cond_label = self.new_label("docond");
+
+                self.break_labels.push(end_label.clone());
+                self.continue_labels.push(cond_label.clone());
+
+                // Loop body
+                self.emit(Instruction::new(
+                    IrOp::Label,
+                    Some(Value::Label(loop_label.clone())),
+                    None,
+                    None,
+                ));
+                for s in body {
+                    self.gen_stmt(s)?;
+                }
+
+                // Condition
+                self.emit(Instruction::new(
+                    IrOp::Label,
+                    Some(Value::Label(cond_label)),
+                    None,
+                    None,
+                ));
+                let cond_val = self.gen_expr(cond)?;
+                self.emit(Instruction::new(
+                    IrOp::CJump,
+                    Some(cond_val),
+                    Some(Value::Label(loop_label)),
+                    Some(Value::Label("fall".to_string())),
+                ));
+
+                self.emit(Instruction::new(
+                    IrOp::Label,
+                    Some(Value::Label(end_label)),
                     None,
                     None,
                 ));
@@ -339,6 +394,7 @@ impl IrGenerator {
             Expr::IntLit(n) => Ok(Value::IntConst(*n)),
             Expr::FloatLit(n) => Ok(Value::FloatConst(*n)),
             Expr::StringLit(s) => Ok(Value::StringConst(s.clone())),
+            Expr::CharLit(c) => Ok(Value::IntConst(*c as i64)),
             Expr::Ident(name) => Ok(Value::Var(name.clone())),
             Expr::BinOp { op, left, right } => {
                 let l = self.gen_expr(left)?;

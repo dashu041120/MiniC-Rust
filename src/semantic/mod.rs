@@ -9,6 +9,7 @@ pub struct Symbol {
     pub name: String,
     pub typ: Type,
     pub is_function: bool,
+    pub is_const: bool,
     pub params: Vec<Type>,
 }
 
@@ -60,6 +61,8 @@ pub struct Analyzer {
     symbols: SymbolTable,
     current_return_type: Option<Type>,
     errors: Vec<CompileError>,
+    loop_depth: usize,          // Track nesting depth for break/continue validation
+    has_return: bool,            // Track whether current function has a return statement
 }
 
 impl Analyzer {
@@ -68,6 +71,8 @@ impl Analyzer {
             symbols: SymbolTable::new(),
             current_return_type: None,
             errors: Vec::new(),
+            loop_depth: 0,
+            has_return: false,
         };
         // Add built-in functions
         analyzer.symbols.define(
@@ -76,7 +81,8 @@ impl Analyzer {
                 name: "print".to_string(),
                 typ: Type::Void,
                 is_function: true,
-                params: vec![Type::Int], // simplified
+                is_const: false,
+                params: vec![Type::Int], // simplified: accepts any single argument
             },
         );
         analyzer.symbols.define(
@@ -85,6 +91,7 @@ impl Analyzer {
                 name: "input".to_string(),
                 typ: Type::Int,
                 is_function: true,
+                is_const: false,
                 params: vec![],
             },
         );
@@ -101,12 +108,13 @@ impl Analyzer {
                     name: func.name.clone(),
                     typ: func.return_type.clone(),
                     is_function: true,
+                    is_const: false,
                     params: func.params.iter().map(|p| p.typ.clone()).collect(),
                 },
             ) {
                 self.errors.push(CompileError::SemanticError {
                     span: Span::new(0, 0),
-                    message: format!("Redefinition of function '{}'", func.name),
+                    message: format!("[303] Redefinition of function '{}'", func.name),
                 });
             }
         }
@@ -123,9 +131,15 @@ impl Analyzer {
         }
     }
 
+    /// Return all collected errors (for multi-error reporting)
+    pub fn get_errors(&self) -> &[CompileError] {
+        &self.errors
+    }
+
     fn analyze_function(&mut self, func: &FuncDef) -> Result<()> {
         self.symbols.push_scope();
         self.current_return_type = Some(func.return_type.clone());
+        self.has_return = false;
 
         // Define parameters
         for param in &func.params {
@@ -135,18 +149,27 @@ impl Analyzer {
                     name: param.name.clone(),
                     typ: param.typ.clone(),
                     is_function: false,
+                    is_const: false,
                     params: vec![],
                 },
             ) {
                 self.errors.push(CompileError::SemanticError {
                     span: Span::new(0, 0),
-                    message: format!("Redefinition of parameter '{}'", param.name),
+                    message: format!("[301] Redefinition of parameter '{}'", param.name),
                 });
             }
         }
 
         for stmt in &func.body {
             self.analyze_stmt(stmt)?;
+        }
+
+        // [307] Check return type consistency
+        if func.return_type != Type::Void && !self.has_return {
+            self.errors.push(CompileError::SemanticError {
+                span: Span::new(0, 0),
+                message: format!("[307] Non-void function '{}' missing return statement", func.name),
+            });
         }
 
         self.symbols.pop_scope();
@@ -157,7 +180,56 @@ impl Analyzer {
         match stmt {
             Stmt::VarDecl { typ, name, init } => {
                 if let Some(init_expr) = init {
-                    self.analyze_expr(init_expr)?;
+                    let init_type = self.analyze_expr(init_expr)?;
+                    // [310] Type mismatch in initialization
+                    if *typ != Type::Void && init_type != Type::Void && *typ != init_type {
+                        // Allow Int<->Float implicit in practice, but flag mismatch
+                        if !matches!(
+                            (typ, &init_type),
+                            (Type::Int, Type::Float) | (Type::Float, Type::Int)
+                        ) {
+                            self.errors.push(CompileError::SemanticError {
+                                span: Span::new(0, 0),
+                                message: format!(
+                                    "[310] Type mismatch: cannot initialize '{}' (type {}) with expression of type {}",
+                                    name, typ, init_type
+                                ),
+                            });
+                        }
+                    }
+                }
+                // [301] Variable redefinition in same scope
+                if !self.symbols.define(
+                    name,
+                    Symbol {
+                        name: name.clone(),
+                        typ: typ.clone(),
+                        is_function: false,
+                        is_const: false,
+                        params: vec![],
+                    },
+                ) {
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: format!("[301] Redefinition of variable '{}' in current scope", name),
+                    });
+                }
+            }
+            Stmt::ConstDecl { typ, name, init } => {
+                let init_type = self.analyze_expr(init)?;
+                if *typ != Type::Void && init_type != Type::Void && *typ != init_type {
+                    if !matches!(
+                        (typ, &init_type),
+                        (Type::Int, Type::Float) | (Type::Float, Type::Int)
+                    ) {
+                        self.errors.push(CompileError::SemanticError {
+                            span: Span::new(0, 0),
+                            message: format!(
+                                "[310] Type mismatch: cannot initialize const '{}' (type {}) with expression of type {}",
+                                name, typ, init_type
+                            ),
+                        });
+                    }
                 }
                 if !self.symbols.define(
                     name,
@@ -165,12 +237,13 @@ impl Analyzer {
                         name: name.clone(),
                         typ: typ.clone(),
                         is_function: false,
+                        is_const: true,
                         params: vec![],
                     },
                 ) {
                     self.errors.push(CompileError::SemanticError {
                         span: Span::new(0, 0),
-                        message: format!("Redefinition of variable '{}'", name),
+                        message: format!("[301] Redefinition of constant '{}' in current scope", name),
                     });
                 }
             }
@@ -178,8 +251,46 @@ impl Analyzer {
                 self.analyze_expr(expr)?;
             }
             Stmt::Return(expr) => {
+                self.has_return = true;
                 if let Some(e) = expr {
-                    self.analyze_expr(e)?;
+                    let ret_type = self.analyze_expr(e)?;
+                    // [307] Return value in void function
+                    if let Some(Type::Void) = &self.current_return_type {
+                        self.errors.push(CompileError::SemanticError {
+                            span: Span::new(0, 0),
+                            message: "[307] Void function should not return a value".to_string(),
+                        });
+                    }
+                    // Check return type mismatch
+                    if let Some(expected) = &self.current_return_type {
+                        if *expected != Type::Void && ret_type != Type::Void && *expected != ret_type {
+                            if !matches!(
+                                (expected, &ret_type),
+                                (Type::Int, Type::Float) | (Type::Float, Type::Int)
+                            ) {
+                                self.errors.push(CompileError::SemanticError {
+                                    span: Span::new(0, 0),
+                                    message: format!(
+                                        "[307] Return type mismatch: expected {}, got {}",
+                                        expected, ret_type
+                                    ),
+                                });
+                            }
+                        }
+                    }
+                } else {
+                    // Return without value in non-void function
+                    if let Some(ret_type) = &self.current_return_type {
+                        if *ret_type != Type::Void {
+                            self.errors.push(CompileError::SemanticError {
+                                span: Span::new(0, 0),
+                                message: format!(
+                                    "[307] Non-void function requires a return value (expected {})",
+                                    ret_type
+                                ),
+                            });
+                        }
+                    }
                 }
             }
             Stmt::If {
@@ -204,10 +315,22 @@ impl Analyzer {
             Stmt::While { cond, body } => {
                 self.analyze_expr(cond)?;
                 self.symbols.push_scope();
+                self.loop_depth += 1;
                 for s in body {
                     self.analyze_stmt(s)?;
                 }
+                self.loop_depth -= 1;
                 self.symbols.pop_scope();
+            }
+            Stmt::DoWhile { body, cond } => {
+                self.symbols.push_scope();
+                self.loop_depth += 1;
+                for s in body {
+                    self.analyze_stmt(s)?;
+                }
+                self.loop_depth -= 1;
+                self.symbols.pop_scope();
+                self.analyze_expr(cond)?;
             }
             Stmt::For {
                 init,
@@ -225,9 +348,11 @@ impl Analyzer {
                 if let Some(upd) = update {
                     self.analyze_expr(upd)?;
                 }
+                self.loop_depth += 1;
                 for s in body {
                     self.analyze_stmt(s)?;
                 }
+                self.loop_depth -= 1;
                 self.symbols.pop_scope();
             }
             Stmt::Block(stmts) => {
@@ -240,7 +365,24 @@ impl Analyzer {
             Stmt::Print(expr) => {
                 self.analyze_expr(expr)?;
             }
-            Stmt::Break | Stmt::Continue => {}
+            Stmt::Break => {
+                // [308] Break outside of loop
+                if self.loop_depth == 0 {
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: "[308] 'break' statement not within a loop".to_string(),
+                    });
+                }
+            }
+            Stmt::Continue => {
+                // [308] Continue outside of loop
+                if self.loop_depth == 0 {
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: "[308] 'continue' statement not within a loop".to_string(),
+                    });
+                }
+            }
         }
         Ok(())
     }
@@ -250,25 +392,54 @@ impl Analyzer {
             Expr::IntLit(_) => Ok(Type::Int),
             Expr::FloatLit(_) => Ok(Type::Float),
             Expr::StringLit(_) => Ok(Type::String),
+            Expr::CharLit(_) => Ok(Type::Char),
             Expr::Ident(name) => {
                 if let Some(sym) = self.symbols.lookup(name) {
                     Ok(sym.typ.clone())
                 } else {
+                    // [302] Undefined variable
                     self.errors.push(CompileError::SemanticError {
                         span: Span::new(0, 0),
-                        message: format!("Undefined variable '{}'", name),
+                        message: format!("[302] Undefined variable '{}'", name),
                     });
                     Ok(Type::Int) // recovery
                 }
             }
-            Expr::BinOp { left, right, .. } => {
-                let _lt = self.analyze_expr(left)?;
-                let _rt = self.analyze_expr(right)?;
-                Ok(Type::Int) // simplified
+            Expr::BinOp { op, left, right } => {
+                let lt = self.analyze_expr(left)?;
+                let rt = self.analyze_expr(right)?;
+                // [310] Type mismatch in binary operation
+                if lt != Type::Void && rt != Type::Void && lt != rt {
+                    // Allow Int<->Float mixed arithmetic
+                    if !matches!(
+                        (&lt, &rt),
+                        (Type::Int, Type::Float) | (Type::Float, Type::Int)
+                    ) {
+                        self.errors.push(CompileError::SemanticError {
+                            span: Span::new(0, 0),
+                            message: format!(
+                                "[310] Type mismatch in '{}' operation: {} vs {}",
+                                op, lt, rt
+                            ),
+                        });
+                    }
+                }
+                // Determine result type
+                match op {
+                    BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge
+                    | BinOp::And | BinOp::Or => Ok(Type::Int), // boolean result
+                    _ => {
+                        if lt == Type::Float || rt == Type::Float {
+                            Ok(Type::Float)
+                        } else {
+                            Ok(Type::Int)
+                        }
+                    }
+                }
             }
-            Expr::UnaryOp { operand, .. } => {
-                self.analyze_expr(operand)?;
-                Ok(Type::Int)
+            Expr::UnaryOp { op: _, operand } => {
+                let t = self.analyze_expr(operand)?;
+                Ok(t)
             }
             Expr::Call { name, args } => {
                 let sym_info = self.symbols.lookup(name).cloned();
@@ -279,27 +450,74 @@ impl Analyzer {
                             message: format!("'{}' is not a function", name),
                         });
                     }
-                    for arg in args {
-                        self.analyze_expr(arg)?;
+                    // [305] Argument count mismatch
+                    if name != "print" && args.len() != sym.params.len() {
+                        self.errors.push(CompileError::SemanticError {
+                            span: Span::new(0, 0),
+                            message: format!(
+                                "[305] Function '{}' expects {} arguments, got {}",
+                                name,
+                                sym.params.len(),
+                                args.len()
+                            ),
+                        });
+                    }
+                    // [306] Argument type mismatch
+                    for (i, arg) in args.iter().enumerate() {
+                        let arg_type = self.analyze_expr(arg)?;
+                        if i < sym.params.len() && name != "print" {
+                            let expected_type = &sym.params[i];
+                            if arg_type != Type::Void && *expected_type != arg_type {
+                                if !matches!(
+                                    (expected_type, &arg_type),
+                                    (Type::Int, Type::Float) | (Type::Float, Type::Int)
+                                ) {
+                                    self.errors.push(CompileError::SemanticError {
+                                        span: Span::new(0, 0),
+                                        message: format!(
+                                            "[306] Argument {} of '{}': expected {}, got {}",
+                                            i + 1,
+                                            name,
+                                            expected_type,
+                                            arg_type
+                                        ),
+                                    });
+                                }
+                            }
+                        }
                     }
                     Ok(sym.typ)
                 } else {
+                    // [304] Undefined function
                     self.errors.push(CompileError::SemanticError {
                         span: Span::new(0, 0),
-                        message: format!("Undefined function '{}'", name),
+                        message: format!("[304] Undefined function '{}'", name),
                     });
+                    for arg in args {
+                        self.analyze_expr(arg)?;
+                    }
                     Ok(Type::Int)
                 }
             }
             Expr::Assign { name, value } => {
                 self.analyze_expr(value)?;
-                if self.symbols.lookup(name).is_none() {
+                if let Some(sym) = self.symbols.lookup(name) {
+                    // [309] Cannot modify a constant
+                    if sym.is_const {
+                        self.errors.push(CompileError::SemanticError {
+                            span: Span::new(0, 0),
+                            message: format!("[309] Cannot assign to constant '{}'", name),
+                        });
+                    }
+                    Ok(sym.typ.clone())
+                } else {
+                    // [302] Undefined variable
                     self.errors.push(CompileError::SemanticError {
                         span: Span::new(0, 0),
-                        message: format!("Undefined variable '{}'", name),
+                        message: format!("[302] Undefined variable '{}'", name),
                     });
+                    Ok(Type::Int)
                 }
-                Ok(Type::Int)
             }
         }
     }

@@ -86,6 +86,10 @@ impl Parser {
                 self.advance();
                 Ok(Type::Void)
             }
+            TokenKind::Char => {
+                self.advance();
+                Ok(Type::Char)
+            }
             other => Err(CompileError::ParseError {
                 span: self.span(),
                 message: format!("Expected type, found '{}'", other),
@@ -131,7 +135,8 @@ impl Parser {
 
     fn parse_stmt(&mut self) -> Result<Stmt> {
         match self.peek().clone() {
-            TokenKind::Int | TokenKind::Float | TokenKind::Void => {
+            TokenKind::Const => self.parse_const_decl(),
+            TokenKind::Int | TokenKind::Float | TokenKind::Void | TokenKind::Char => {
                 let typ = self.parse_type()?;
                 let name = self.expect_ident()?;
                 let init = if *self.peek() == TokenKind::Assign {
@@ -145,6 +150,7 @@ impl Parser {
             }
             TokenKind::If => self.parse_if(),
             TokenKind::While => self.parse_while(),
+            TokenKind::Do => self.parse_do_while(),
             TokenKind::For => self.parse_for(),
             TokenKind::Return => self.parse_return(),
             TokenKind::Break => {
@@ -288,6 +294,39 @@ impl Parser {
             update,
             body,
         })
+    }
+
+    /// Parse const declaration: const int x = 10;
+    fn parse_const_decl(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::Const)?;
+        let typ = self.parse_type()?;
+        let name = self.expect_ident()?;
+        self.expect(&TokenKind::Assign)?;
+        let init = self.parse_expr()?;
+        self.expect(&TokenKind::Semicolon)?;
+        Ok(Stmt::ConstDecl { typ, name, init })
+    }
+
+    /// Parse do-while: do { ... } while (cond);
+    fn parse_do_while(&mut self) -> Result<Stmt> {
+        self.expect(&TokenKind::Do)?;
+        let body = if *self.peek() == TokenKind::LBrace {
+            self.advance();
+            let mut stmts = Vec::new();
+            while *self.peek() != TokenKind::RBrace {
+                stmts.push(self.parse_stmt()?);
+            }
+            self.expect(&TokenKind::RBrace)?;
+            stmts
+        } else {
+            vec![self.parse_stmt()?]
+        };
+        self.expect(&TokenKind::While)?;
+        self.expect(&TokenKind::LParen)?;
+        let cond = self.parse_expr()?;
+        self.expect(&TokenKind::RParen)?;
+        self.expect(&TokenKind::Semicolon)?;
+        Ok(Stmt::DoWhile { body, cond })
     }
 
     fn parse_return(&mut self) -> Result<Stmt> {
@@ -449,6 +488,10 @@ impl Parser {
             TokenKind::StringLit(s) => {
                 self.advance();
                 Ok(Expr::StringLit(s))
+            }
+            TokenKind::CharLit(c) => {
+                self.advance();
+                Ok(Expr::CharLit(c))
             }
             TokenKind::Ident(name) => {
                 self.advance();

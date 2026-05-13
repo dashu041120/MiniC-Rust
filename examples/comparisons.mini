@@ -1,0 +1,49 @@
+// All comparison and equality operators test
+int main() {
+    int a = 5;
+    int b = 10;
+    int c = 5;
+
+    // Equality
+    int eq1 = (a == c);
+    print(eq1);   // Expected: 1
+    int eq2 = (a == b);
+    print(eq2);   // Expected: 0
+
+    // Not equal
+    int ne1 = (a != b);
+    print(ne1);   // Expected: 1
+    int ne2 = (a != c);
+    print(ne2);   // Expected: 0
+
+    // Less than
+    int lt1 = (a < b);
+    print(lt1);   // Expected: 1
+    int lt2 = (b < a);
+    print(lt2);   // Expected: 0
+
+    // Greater than
+    int gt1 = (b > a);
+    print(gt1);   // Expected: 1
+
+    // Less than or equal
+    int le1 = (a <= c);
+    print(le1);   // Expected: 1
+    int le2 = (a <= b);
+    print(le2);   // Expected: 1
+    int le3 = (b <= a);
+    print(le3);   // Expected: 0
+
+    // Greater than or equal
+    int ge1 = (a >= c);
+    print(ge1);   // Expected: 1
+    int ge2 = (b >= a);
+    print(ge2);   // Expected: 1
+
+    // Chained comparisons in conditions
+    if (a <= c && a < b) {
+        print(1); // Expected: 1
+    }
+
+    return 0;
+}

@@ -8,6 +8,7 @@ pub enum Type {
     Float,
     Void,
     String,
+    Char,
 }
 
 impl fmt::Display for Type {
@@ -17,6 +18,7 @@ impl fmt::Display for Type {
             Type::Float => write!(f, "float"),
             Type::Void => write!(f, "void"),
             Type::String => write!(f, "string"),
+            Type::Char => write!(f, "char"),
         }
     }
 }
@@ -81,6 +83,7 @@ pub enum Expr {
     IntLit(i64),
     FloatLit(f64),
     StringLit(String),
+    CharLit(char),
     Ident(String),
     BinOp {
         op: BinOp,
@@ -109,6 +112,11 @@ pub enum Stmt {
         name: String,
         init: Option<Expr>,
     },
+    ConstDecl {
+        typ: Type,
+        name: String,
+        init: Expr,
+    },
     ExprStmt(Expr),
     Return(Option<Expr>),
     If {
@@ -119,6 +127,10 @@ pub enum Stmt {
     While {
         cond: Expr,
         body: Vec<Stmt>,
+    },
+    DoWhile {
+        body: Vec<Stmt>,
+        cond: Expr,
     },
     For {
         init: Option<Box<Stmt>>,

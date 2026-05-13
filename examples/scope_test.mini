@@ -1,0 +1,32 @@
+// Scope and variable test
+// Note: The IR interpreter uses a flat variable model (no scope stack).
+// Scope checking is done by the semantic analyzer at compile time.
+int main() {
+    int x = 10;
+    print(x);     // Expected: 10
+
+    // Variables in blocks
+    int y = 0;
+    if (x > 5) {
+        int temp = x * 2;
+        y = temp;
+    }
+    print(y);     // Expected: 20
+
+    // Variable lifetime in loops
+    int total = 0;
+    for (int i = 0; i < 3; i = i + 1) {
+        int step = i * 10;
+        total = total + step;
+    }
+    print(total); // Expected: 30 (0+10+20)
+
+    // Multiple assignments
+    int a = 1;
+    a = a + 1;
+    a = a + 1;
+    a = a + 1;
+    print(a);     // Expected: 4
+
+    return 0;
+}

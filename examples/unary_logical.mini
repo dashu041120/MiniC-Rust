@@ -1,0 +1,38 @@
+// Comprehensive unary and logical operations test
+int main() {
+    // Unary negation
+    int a = 5;
+    int b = -a;
+    print(b);     // Expected: -5
+
+    // Logical NOT
+    int c = !0;
+    print(c);     // Expected: 1
+    int d = !1;
+    print(d);     // Expected: 0
+    int e = !42;
+    print(e);     // Expected: 0
+
+    // Logical AND
+    int f = 1 && 1;
+    print(f);     // Expected: 1
+    int g = 1 && 0;
+    print(g);     // Expected: 0
+    int h = 0 && 1;
+    print(h);     // Expected: 0
+
+    // Logical OR
+    int i = 0 || 1;
+    print(i);     // Expected: 1
+    int j = 0 || 0;
+    print(j);     // Expected: 0
+
+    // Combined
+    int k = (a > 0) && (b < 0);
+    print(k);     // Expected: 1
+
+    int m = (a < 0) || (b < 0);
+    print(m);     // Expected: 1
+
+    return 0;
+}
