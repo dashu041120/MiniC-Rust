@@ -22,6 +22,7 @@ fn main() {
         eprintln!("  quads <file>      - Show quadruples");
         eprintln!("  tokens <file>     - Show tokens");
         eprintln!("  cfg <file>        - Show control flow graph (DOT format)");
+        eprintln!("  cfg-post <file>   - Show optimized control flow graph (DOT format)");
         eprintln!("  dag <file>        - Show DAGs for basic blocks (DOT format)");
         eprintln!("  bonus <file>      - Run bonus analysis (Liveness, Loops)");
         eprintln!("  trace <file>      - Run with execution trace");
