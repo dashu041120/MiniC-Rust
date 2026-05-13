@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini-C Compiler Suite</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Navigation Rail -->
+    <nav id="nav-rail" class="nav-rail">
+        <div class="nav-brand">MC</div>
+        <div class="nav-items">
+            <button class="nav-item active" data-page="ide" id="nav-ide">
+                <span class="nav-icon">⌨</span>
+                <span class="nav-label">IDE &amp;<br>Visualizer</span>
+            </button>
+            <button class="nav-item" data-page="log-scanner" id="nav-log">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">4.1 Log<br>Scanner</span>
+            </button>
+            <button class="nav-item" data-page="ir-converter" id="nav-ir">
+                <span class="nav-icon">⚙</span>
+                <span class="nav-label">4.2 IR<br>Converter</span>
+            </button>
+        </div>
+        <div class="nav-footer">v1.0</div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="main-content">
+        <!-- Top Bar -->
+        <header id="top-bar" class="top-bar">
+            <h1 id="page-title" class="top-bar-title">IDE & Visualizer</h1>
+            <div class="top-bar-actions"></div>
+        </header>
+
+        <!-- Pages -->
+        <div id="page-container">
+            <!-- IDE Page -->
+            <div id="page-ide" class="page active">
+                <!-- IDE Toolbar -->
+                <div class="toolbar" id="ide-toolbar">
+                    <div class="toolbar-group">
+                        <label class="toolbar-label">Example:</label>
+                        <select id="example-select" class="select"></select>
+                    </div>
+                    <div class="toolbar-group">
+                        <button class="btn btn-outline" id="btn-open">Open</button>
+                        <button class="btn btn-outline" id="btn-save">Save</button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="btn btn-primary" id="btn-run">▶ Run</button>
+                        <button class="btn btn-error" id="btn-stop" disabled>Stop</button>
+                        <button class="btn btn-tonal" id="btn-check">Check</button>
+                    </div>
+                    <div class="toolbar-divider"></div>
+                    <div class="toolbar-group">
+                        <button class="btn btn-primary" id="btn-analyze-all">Analyze All</button>
+                        <button class="btn btn-outline" id="btn-tokens">Tokens</button>
+                        <button class="btn btn-outline" id="btn-ir">IR</button>
+                        <button class="btn btn-outline" id="btn-quads">Quads</button>
+                        <button class="btn btn-outline" id="btn-cfg">CFG</button>
+                        <button class="btn btn-outline" id="btn-trace">Trace</button>
+                    </div>
+                </div>
+
+                <!-- Editor + Viz split -->
+                <div class="split-h" id="ide-split">
+                    <!-- Editor -->
+                    <div class="editor-panel" id="editor-panel">
+                        <div class="file-bar">
+                            <span id="file-name" class="file-name">untitled.mini</span>
+                            <span id="file-modified" class="file-modified"></span>
+                        </div>
+                        <div class="editor-container" id="editor-container">
+                            <div class="line-numbers" id="line-numbers"></div>
+                            <textarea id="code-editor" class="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                            <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
+                        </div>
+                    </div>
+
+                    <!-- Resizer -->
+                    <div class="resizer resizer-h" id="resizer-h"></div>
+
+                    <!-- Visualization Panel -->
+                    <div class="viz-panel" id="viz-panel">
+                        <div class="tab-bar" id="viz-tabs">
+                            <button class="tab active" data-tab="tokens">Tokens</button>
+                            <button class="tab" data-tab="ast">AST</button>
+                            <button class="tab" data-tab="ir">IR</button>
+                            <button class="tab" data-tab="quads">Quads</button>
+                            <button class="tab" data-tab="cfg">CFG</button>
+                            <button class="tab" data-tab="trace">Trace</button>
+                        </div>
+                        <div class="tab-content active" id="tab-tokens">
+                            <table class="data-table" id="token-table">
+                                <thead><tr><th>Line</th><th>Col</th><th>Token</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="tab-content" id="tab-ast">
+                            <div class="tree-view" id="ast-tree"></div>
+                        </div>
+                        <div class="tab-content" id="tab-ir">
+                            <pre class="ir-output" id="ir-output"></pre>
+                        </div>
+                        <div class="tab-content" id="tab-quads">
+                            <table class="data-table" id="quad-table">
+                                <thead><tr><th>Idx</th><th>Op</th><th>Arg1</th><th>Arg2</th><th>Result</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="tab-content" id="tab-cfg">
+                            <div class="cfg-container" id="cfg-container">
+                                <div class="cfg-placeholder">Compile a program to see the Control Flow Graph</div>
+                                <img id="cfg-image" class="cfg-image" style="display:none" alt="CFG">
+                            </div>
+                            <div class="cfg-controls">
+                                <button class="btn btn-icon" id="cfg-zoom-in">+</button>
+                                <button class="btn btn-icon" id="cfg-zoom-out">−</button>
+                                <button class="btn btn-icon" id="cfg-fit">Fit</button>
+                            </div>
+                        </div>
+                        <div class="tab-content" id="tab-trace">
+                            <div class="trace-controls">
+                                <button class="btn btn-icon" id="trace-first">⏮</button>
+                                <button class="btn btn-icon" id="trace-prev">◀</button>
+                                <button class="btn btn-icon" id="trace-next">▶</button>
+                                <button class="btn btn-icon" id="trace-last">⏭</button>
+                                <span id="trace-label" class="trace-label">0 / 0</span>
+                            </div>
+                            <div class="trace-split">
+                                <table class="data-table" id="trace-table">
+                                    <thead><tr><th>PC</th><th>Instruction</th><th>Output</th><th>Variables</th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                                <div class="trace-vars" id="trace-vars">(no variables)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Panel (Output + Problems) -->
+                <div class="resizer resizer-v" id="resizer-v"></div>
+                <div class="bottom-panel" id="bottom-panel">
+                    <div class="tab-bar" id="bottom-tabs">
+                        <button class="tab active" data-tab="output">Output</button>
+                        <button class="tab" data-tab="problems">Problems</button>
+                    </div>
+                    <div class="tab-content active" id="tab-output">
+                        <pre class="output-text" id="output-text"></pre>
+                    </div>
+                    <div class="tab-content" id="tab-problems">
+                        <div class="problems-list" id="problems-list">
+                            <div class="problem-empty">No problems detected.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Scanner Page -->
+            <div id="page-log-scanner" class="page">
+                <div class="page-tabs" id="log-tabs">
+                    <button class="tab active" data-tab="log-patterns">Patterns</button>
+                    <button class="tab" data-tab="log-scanner">Scanner</button>
+                    <button class="tab" data-tab="log-nfa">NFA</button>
+                    <button class="tab" data-tab="log-dfa">DFA</button>
+                </div>
+
+                <!-- Patterns Tab -->
+                <div class="tab-content active" id="tab-log-patterns">
+                    <div class="section-card">
+                        <h3 class="section-title">Regex Patterns</h3>
+                        <table class="data-table" id="pattern-table">
+                            <thead><tr><th>Keyword</th><th>Regex</th><th>Example</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                        <div class="section-footer">
+                            <span id="automata-stats" class="stats-text"></span>
+                            <button class="btn btn-primary" id="btn-rebuild">Rebuild Automata</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scanner Tab -->
+                <div class="tab-content" id="tab-log-scanner">
+                    <div class="split-h">
+                        <div class="panel">
+                            <div class="panel-toolbar">
+                                <button class="btn btn-outline" id="btn-load-log-example">Load Example</button>
+                                <button class="btn btn-outline" id="btn-open-log">Open Log</button>
+                            </div>
+                            <textarea id="log-input" class="code-editor log-editor" placeholder="Paste log text here..." spellcheck="false"></textarea>
+                            <button class="btn btn-primary full-width" id="btn-scan">Scan</button>
+                        </div>
+                        <div class="resizer resizer-h"></div>
+                        <div class="panel">
+                            <table class="data-table" id="scan-result-table">
+                                <thead><tr><th>Line</th><th>Keyword</th><th>Matched</th><th>Start</th><th>End</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                            <span id="scan-info" class="stats-text"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NFA Tab -->
+                <div class="tab-content" id="tab-log-nfa">
+                    <table class="data-table" id="nfa-table">
+                        <thead><tr><th>State</th><th>Input</th><th>Target</th><th>Type</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- DFA Tab -->
+                <div class="tab-content" id="tab-log-dfa">
+                    <div class="page-tabs" id="dfa-sub-tabs">
+                        <button class="tab active" data-tab="dfa-original">Original DFA</button>
+                        <button class="tab" data-tab="dfa-minimized">Minimized DFA</button>
+                    </div>
+                    <div class="tab-content active" id="tab-dfa-original">
+                        <div id="dfa-original-container" class="table-scroll"></div>
+                    </div>
+                    <div class="tab-content" id="tab-dfa-minimized">
+                        <div id="dfa-minimized-container" class="table-scroll"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- IR Converter Page -->
+            <div id="page-ir-converter" class="page">
+                <div class="page-tabs" id="ir-tabs">
+                    <button class="tab active" data-tab="ir-converter">Converter</button>
+                    <button class="tab" data-tab="ir-docs">Documentation</button>
+                </div>
+
+                <!-- Converter Tab -->
+                <div class="tab-content active" id="tab-ir-converter">
+                    <div class="toolbar">
+                        <div class="toolbar-group">
+                            <label class="toolbar-label">Example:</label>
+                            <select id="ir-example-select" class="select"></select>
+                            <button class="btn btn-outline" id="btn-load-ir">Load</button>
+                            <button class="btn btn-outline" id="btn-open-ir">Open</button>
+                        </div>
+                    </div>
+                    <div class="split-h">
+                        <div class="panel">
+                            <div class="panel-header">Quadruples (format: N: (op, arg1, arg2, result))</div>
+                            <textarea id="quad-input" class="code-editor" placeholder="Enter quadruples here..." spellcheck="false"></textarea>
+                            <div class="panel-actions">
+                                <button class="btn btn-primary" id="btn-convert">Convert</button>
+                                <button class="btn btn-outline" id="btn-clear-ir">Clear</button>
+                            </div>
+                        </div>
+                        <div class="resizer resizer-h"></div>
+                        <div class="panel">
+                            <div class="split-v">
+                                <div class="panel">
+                                    <div class="panel-header">LLVM IR Output</div>
+                                    <pre class="ir-output" id="llvm-ir-output"></pre>
+                                </div>
+                                <div class="resizer resizer-v"></div>
+                                <div class="panel">
+                                    <div class="panel-header">Conversion Steps</div>
+                                    <pre class="steps-output" id="steps-output"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <table class="data-table" id="ir-quad-table">
+                        <thead><tr><th>Index</th><th>Op</th><th>Arg1</th><th>Arg2</th><th>Result</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- Documentation Tab -->
+                <div class="tab-content" id="tab-ir-docs">
+                    <div class="docs-content" id="ir-docs-content"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Status Bar -->
+    <footer id="status-bar" class="status-bar">
+        <span id="status-text">Ready</span>
+        <span id="cursor-pos"></span>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
