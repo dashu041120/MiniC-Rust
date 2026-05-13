@@ -17,7 +17,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     const page = btn.dataset.page;
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + page).classList.add('active');
-    const titles = { ide: 'IDE & Visualizer', 'log-scanner': '4.1 Log Scanner', 'ir-converter': '4.2 IR Converter' };
+    const titles = { ide: 'IDE & Visualizer', 'ir-converter': '4.2 IR Converter' };
     document.getElementById('page-title').textContent = titles[page] || '';
     currentPage = page;
   });
@@ -714,62 +714,6 @@ document.getElementById('btn-analyze-all').addEventListener('click', async () =>
   } catch (e) { setProblems([String(e)]); setStatus('错误'); }
 });
 
-// ── Log Scanner ──
-const LOG_EXAMPLE = `2026-05-06 10:12:33 INFO  user=admin status=200 ip=192.168.1.10
-2026-05-06 10:12:34 ERROR user=root status=500 ip=10.0.0.1
-2026-05-06 10:12:35 WARN  user=guest status=403 ip=172.16.0.5
-2026-05-06 10:13:01 DEBUG user=admin status=200 ip=192.168.1.10
-2026-05-06 10:13:02 INFO  user=test status=404 ip=10.0.0.2`;
-
-async function initLogScanner() {
-  try {
-    const r = await invoke('build_automata', { patterns: null });
-    // Patterns table
-    const ptb = document.querySelector('#pattern-table tbody');
-    ptb.innerHTML = r.patterns.map(p => `<tr><td class="kw-${p.keyword.toLowerCase()}">${p.keyword}</td><td><code>${p.regex.replace(/</g,'&lt;')}</code></td><td>${p.example}</td></tr>`).join('');
-    // Stats
-    document.getElementById('automata-stats').textContent = `NFA: ${r.nfa_state_count} states | DFA: ${r.dfa_state_count} states | Minimized: ${r.min_dfa_state_count} states`;
-    // NFA table
-    const ntb = document.querySelector('#nfa-table tbody');
-    ntb.innerHTML = r.nfa_transitions.slice(0, 200).map(t => `<tr><td>${t.from}</td><td>${t.input === 'ε' ? 'ε (epsilon)' : t.input}</td><td>${t.to}</td><td>${t.state_type}</td></tr>`).join('');
-    // DFA tables
-    renderDfaTable('dfa-original-container', r.dfa_table);
-    renderDfaTable('dfa-minimized-container', r.min_dfa_table);
-  } catch (e) { console.error('Init log scanner:', e); }
-}
-
-function renderDfaTable(containerId, rows) {
-  if (!rows || rows.length === 0) return;
-  const allSyms = new Set();
-  rows.forEach(r => Object.keys(r.transitions).forEach(k => allSyms.add(k)));
-  const syms = [...allSyms].sort();
-  const container = document.getElementById(containerId);
-  let html = '<table class="data-table"><thead><tr><th>State</th>';
-  syms.forEach(s => html += `<th>${s}</th>`);
-  html += '<th>Accept</th></tr></thead><tbody>';
-  rows.forEach(r => {
-    html += `<tr><td>${r.state}</td>`;
-    syms.forEach(s => html += `<td>${r.transitions[s] !== undefined ? r.transitions[s] : ''}</td>`);
-    html += `<td>${r.accept || ''}</td></tr>`;
-  });
-  html += '</tbody></table>';
-  container.innerHTML = html;
-}
-
-document.getElementById('btn-rebuild').addEventListener('click', initLogScanner);
-document.getElementById('btn-load-log-example').addEventListener('click', () => { document.getElementById('log-input').value = LOG_EXAMPLE; });
-
-document.getElementById('btn-scan').addEventListener('click', async () => {
-  const text = document.getElementById('log-input').value;
-  if (!text.trim()) return;
-  try {
-    const r = await invoke('scan_log', { text, patterns: null });
-    const tbody = document.querySelector('#scan-result-table tbody');
-    tbody.innerHTML = r.matches.map(m => `<tr><td>${m.line}</td><td class="kw-${m.keyword.toLowerCase()}">${m.keyword}</td><td>${m.text}</td><td>${m.start}</td><td>${m.end}</td></tr>`).join('');
-    document.getElementById('scan-info').textContent = `Found ${r.total} matches`;
-  } catch (e) { console.error('Scan error:', e); }
-});
-
 // ── IR Converter ──
 async function initIrConverter() {
   try {
@@ -885,6 +829,5 @@ document.querySelectorAll('.resizer-v').forEach(r => initResizer(r, 'v'));
 // ── Init ──
 window.addEventListener('DOMContentLoaded', () => {
   loadExamples();
-  initLogScanner();
   initIrConverter();
 });

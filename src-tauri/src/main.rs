@@ -4,7 +4,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-mod log_scanner;
 mod ir_converter;
 
 fn main() {
@@ -24,9 +23,6 @@ fn main() {
             commands::load_example,
             commands::open_file,
             commands::save_file,
-            // Log scanner commands
-            log_scanner::build_automata,
-            log_scanner::scan_log,
             // IR converter commands
             ir_converter::convert_quads_to_ir,
             ir_converter::list_ir_examples,

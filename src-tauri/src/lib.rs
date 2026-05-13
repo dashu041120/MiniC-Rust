@@ -2,7 +2,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-mod log_scanner;
 mod ir_converter;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -22,8 +21,6 @@ pub fn run() {
             commands::load_example,
             commands::open_file,
             commands::save_file,
-            log_scanner::build_automata,
-            log_scanner::scan_log,
             ir_converter::convert_quads_to_ir,
             ir_converter::list_ir_examples,
         ])

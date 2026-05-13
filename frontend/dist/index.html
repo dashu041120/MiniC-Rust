@@ -18,10 +18,6 @@
                 <span class="nav-icon">⌨</span>
                 <span class="nav-label">IDE与<br>可视化</span>
             </button>
-            <button class="nav-item" data-page="log-scanner" id="nav-log">
-                <span class="nav-icon">📋</span>
-                <span class="nav-label">4.1 词法<br>日志扫描</span>
-            </button>
             <button class="nav-item" data-page="ir-converter" id="nav-ir">
                 <span class="nav-icon">⚙</span>
                 <span class="nav-label">4.2 四元式<br>转换器</span>
@@ -185,75 +181,6 @@
                         <div class="problems-list" id="problems-list">
                             <div class="problem-empty">未检测到任何问题。</div>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Log Scanner Page -->
-            <div id="page-log-scanner" class="page">
-                <div class="page-tabs" id="log-tabs">
-                    <button class="tab active" data-tab="log-patterns">正则模式(Patterns)</button>
-                    <button class="tab" data-tab="log-scanner">扫描器(Scanner)</button>
-                    <button class="tab" data-tab="log-nfa">非确定有限状态自动机(NFA)</button>
-                    <button class="tab" data-tab="log-dfa">确定有限状态自动机(DFA)</button>
-                </div>
-
-                <!-- Patterns Tab -->
-                <div class="tab-content active" id="tab-log-patterns">
-                    <div class="section-card">
-                        <h3 class="section-title">正则表达式列表</h3>
-                        <table class="data-table" id="pattern-table">
-                            <thead><tr><th>关键字(Keyword)</th><th>正则表达式(Regex)</th><th>匹配示例(Example)</th></tr></thead>
-                            <tbody></tbody>
-                        </table>
-                        <div class="section-footer">
-                            <span id="automata-stats" class="stats-text"></span>
-                            <button class="btn btn-primary" id="btn-rebuild">重建自动机</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Scanner Tab -->
-                <div class="tab-content" id="tab-log-scanner">
-                    <div class="split-h">
-                        <div class="panel">
-                            <div class="panel-toolbar">
-                                <button class="btn btn-outline" id="btn-load-log-example">加载示例日志</button>
-                                <button class="btn btn-outline" id="btn-open-log">打开日志文件</button>
-                            </div>
-                            <textarea id="log-input" class="code-editor simple-editor" placeholder="在此处粘贴日志文本..." spellcheck="false"></textarea>
-                            <button class="btn btn-primary full-width" id="btn-scan">执行扫描</button>
-                        </div>
-                        <div class="resizer resizer-h"></div>
-                        <div class="panel">
-                            <table class="data-table" id="scan-result-table">
-                                <thead><tr><th>行号</th><th>关键字</th><th>匹配内容</th><th>起始</th><th>结束</th></tr></thead>
-                                <tbody></tbody>
-                            </table>
-                            <span id="scan-info" class="stats-text"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- NFA Tab -->
-                <div class="tab-content" id="tab-log-nfa">
-                    <table class="data-table" id="nfa-table">
-                        <thead><tr><th>状态(State)</th><th>输入(Input)</th><th>目标(Target)</th><th>类型(Type)</th></tr></thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-
-                <!-- DFA Tab -->
-                <div class="tab-content" id="tab-log-dfa">
-                    <div class="page-tabs" id="dfa-sub-tabs">
-                        <button class="tab active" data-tab="dfa-original">原始 DFA</button>
-                        <button class="tab" data-tab="dfa-minimized">最小化 DFA</button>
-                    </div>
-                    <div class="tab-content active" id="tab-dfa-original">
-                        <div id="dfa-original-container" class="table-scroll"></div>
-                    </div>
-                    <div class="tab-content" id="tab-dfa-minimized">
-                        <div id="dfa-minimized-container" class="table-scroll"></div>
                     </div>
                 </div>
             </div>
