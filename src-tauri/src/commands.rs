@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tempfile::NamedTempFile;
 use std::io::Write;
+use rfd::FileDialog;
 
 fn project_root() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_default();
