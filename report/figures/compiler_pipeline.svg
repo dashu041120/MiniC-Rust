@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200">
+  <rect x="10" y="80" width="100" height="40" fill="#4CAF50" rx="5"/>
+  <text x="60" y="105" text-anchor="middle" fill="white" font-size="12">源代码</text>
+  
+  <line x1="110" y1="100" x2="150" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  
+  <rect x="150" y="80" width="100" height="40" fill="#2196F3" rx="5"/>
+  <text x="200" y="105" text-anchor="middle" fill="white" font-size="12">词法分析</text>
+  
+  <line x1="250" y1="100" x2="290" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  
+  <rect x="290" y="80" width="100" height="40" fill="#2196F3" rx="5"/>
+  <text x="340" y="105" text-anchor="middle" fill="white" font-size="12">语法分析</text>
+  
+  <line x1="390" y1="100" x2="430" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  
+  <rect x="430" y="80" width="100" height="40" fill="#2196F3" rx="5"/>
+  <text x="480" y="105" text-anchor="middle" fill="white" font-size="12">语义分析</text>
+  
+  <line x1="530" y1="100" x2="570" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  
+  <rect x="570" y="80" width="100" height="40" fill="#2196F3" rx="5"/>
+  <text x="620" y="105" text-anchor="middle" fill="white" font-size="12">IR生成</text>
+  
+  <line x1="670" y1="100" x2="710" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  
+  <rect x="710" y="80" width="100" height="40" fill="#FF9800" rx="5"/>
+  <text x="760" y="105" text-anchor="middle" fill="white" font-size="12">输出结果</text>
+  
+  <text x="60" y="70" text-anchor="middle" fill="#333" font-size="10">Token流</text>
+  <text x="200" y="70" text-anchor="middle" fill="#333" font-size="10">AST</text>
+  <text x="340" y="70" text-anchor="middle" fill="#333" font-size="10">带标注AST</text>
+  <text x="480" y="70" text-anchor="middle" fill="#333" font-size="10">三地址码</text>
+  <text x="620" y="70" text-anchor="middle" fill="#333" font-size="10">优化后IR</text>
+  
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="black"/>
+    </marker>
+  </defs>
+</svg>

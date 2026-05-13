@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+  <circle cx="50" cy="100" r="30" fill="none" stroke="black" stroke-width="2"/>
+  <text x="50" y="105" text-anchor="middle" font-size="14">0</text>
+  
+  <circle cx="200" cy="100" r="30" fill="lightblue" stroke="black" stroke-width="2"/>
+  <text x="200" y="105" text-anchor="middle" font-size="14">1</text>
+  
+  <line x1="80" y1="100" x2="170" y2="100" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="125" y="90" text-anchor="middle" font-size="12">letter/_</text>
+  
+  <path d="M 230 100 Q 280 50 230 100" fill="none" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="280" y="60" text-anchor="middle" font-size="12">letter/digit/_</text>
+  
+  <text x="50" y="150" text-anchor="middle" font-size="12" fill="gray">开始</text>
+  <text x="200" y="150" text-anchor="middle" font-size="12" fill="gray">接受</text>
+  
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="black"/>
+    </marker>
+  </defs>
+</svg>

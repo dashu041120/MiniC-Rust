@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200">
+  <text x="300" y="25" text-anchor="middle" font-size="16" font-weight="bold">Thompson构造法示例</text>
+  
+  <text x="100" y="55" text-anchor="middle" font-size="14">单字符 'a'</text>
+  <circle cx="50" cy="80" r="20" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="150" cy="80" r="20" fill="lightblue" stroke="black" stroke-width="2"/>
+  <line x1="70" y1="80" x2="130" y2="80" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="100" y="70" text-anchor="middle" font-size="12">a</text>
+  
+  <text x="300" y="55" text-anchor="middle" font-size="14">选择 a|b</text>
+  <circle cx="250" cy="80" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="300" cy="50" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="300" cy="110" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="350" cy="50" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="350" cy="110" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="400" cy="80" r="15" fill="lightblue" stroke="black" stroke-width="2"/>
+  
+  <line x1="265" y1="75" x2="285" y2="55" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="265" y1="85" x2="285" y2="105" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="315" y1="50" x2="335" y2="50" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="315" y1="110" x2="335" y2="110" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="365" y1="55" x2="385" y2="75" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="365" y1="105" x2="385" y2="85" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  
+  <text x="290" y="40" text-anchor="middle" font-size="10">ε</text>
+  <text x="290" y="125" text-anchor="middle" font-size="10">ε</text>
+  <text x="325" y="42" text-anchor="middle" font-size="10">a</text>
+  <text x="325" y="125" text-anchor="middle" font-size="10">b</text>
+  <text x="380" y="45" text-anchor="middle" font-size="10">ε</text>
+  <text x="380" y="120" text-anchor="middle" font-size="10">ε</text>
+  
+  <text x="500" y="55" text-anchor="middle" font-size="14">闭包 a*</text>
+  <circle cx="450" cy="80" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="500" cy="50" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="550" cy="50" r="15" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="600" cy="80" r="15" fill="lightblue" stroke="black" stroke-width="2"/>
+  
+  <line x1="465" y1="75" x2="485" y2="55" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="515" y1="50" x2="535" y2="50" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="565" y1="55" x2="585" y2="75" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <path d="M 550 65 Q 550 100 500 100 Q 450 100 450 65" fill="none" stroke="black" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  
+  <text x="475" y="40" text-anchor="middle" font-size="10">ε</text>
+  <text x="525" y="42" text-anchor="middle" font-size="10">a</text>
+  <text x="575" y="45" text-anchor="middle" font-size="10">ε</text>
+  <text x="500" y="115" text-anchor="middle" font-size="10">ε</text>
+  
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="black"/>
+    </marker>
+  </defs>
+</svg>
