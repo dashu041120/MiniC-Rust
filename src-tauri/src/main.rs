@@ -22,6 +22,8 @@ fn main() {
             commands::analyze_all,
             commands::list_examples,
             commands::load_example,
+            commands::open_file,
+            commands::save_file,
             // Log scanner commands
             log_scanner::build_automata,
             log_scanner::scan_log,
