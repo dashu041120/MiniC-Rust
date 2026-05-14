@@ -1,6 +1,8 @@
 // IR Converter — Quadruple to LLVM IR conversion (Task 4.2)
 use serde::{Deserialize, Serialize};
 use regex::Regex;
+use std::fs;
+use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Quadruple {
@@ -22,6 +24,8 @@ pub struct ConversionResult {
     pub ir: String,
     pub steps: Vec<ConversionStep>,
     pub quads: Vec<Quadruple>,
+    pub execution_output: Option<String>,
+    pub execution_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -246,18 +250,67 @@ fn convert(quads: &[Quadruple]) -> (String, Vec<ConversionStep>) {
     (output.join("\n"), steps)
 }
 
+fn execute_llvm_ir(ir: &str) -> Result<String, String> {
+    let ll_path = "/tmp/minic_converter.ll";
+    let out_path = "/tmp/minic_converter";
+
+    fs::write(ll_path, ir).map_err(|e| format!("Failed to write LLVM IR: {}", e))?;
+
+    let compile_output = Command::new("clang")
+        .args([ll_path, "-o", out_path, "-Wno-override-module"])
+        .output()
+        .map_err(|e| format!("Failed to run clang: {}", e))?;
+
+    if !compile_output.status.success() {
+        let stderr = String::from_utf8_lossy(&compile_output.stderr).to_string();
+        return Err(format!("clang compilation failed:\n{}", stderr));
+    }
+
+    let run_output = Command::new(out_path)
+        .output()
+        .map_err(|e| format!("Failed to run compiled program: {}", e))?;
+
+    let stdout = String::from_utf8_lossy(&run_output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&run_output.stderr).to_string();
+
+    let mut result = String::new();
+    if !stdout.is_empty() {
+        result.push_str(&stdout);
+    }
+    if !stderr.is_empty() {
+        if !result.is_empty() {
+            result.push('\n');
+        }
+        result.push_str(&stderr);
+    }
+
+    Ok(result)
+}
+
 #[tauri::command]
 pub fn convert_quads_to_ir(text: String) -> Result<ConversionResult, String> {
     let quads: Vec<Quadruple> = text.lines()
         .filter_map(|line| parse_quad(line))
         .collect();
-    
+
     if quads.is_empty() {
         return Err("Cannot parse quadruples. Format: N: (op, arg1, arg2, result)".into());
     }
-    
+
     let (ir, steps) = convert(&quads);
-    Ok(ConversionResult { ir, steps, quads })
+
+    let (execution_output, execution_error) = match execute_llvm_ir(&ir) {
+        Ok(output) => (Some(output), None),
+        Err(e) => (None, Some(e)),
+    };
+
+    Ok(ConversionResult {
+        ir,
+        steps,
+        quads,
+        execution_output,
+        execution_error,
+    })
 }
 
 #[tauri::command]
@@ -278,6 +331,10 @@ pub fn list_ir_examples() -> Vec<IrExample> {
         IrExample {
             name: "Loop Sum (1..5)".into(),
             content: "0: (=, 1, _, i)\n1: (=, 0, _, sum)\n2: (J<=, i, 5, 4)\n3: (J, _, _, 9)\n4: (+, sum, i, t1)\n5: (=, t1, _, sum)\n6: (+, i, 1, t2)\n7: (=, t2, _, i)\n8: (J, _, _, 2)\n9: (return, sum, _, _)".into(),
+        },
+        IrExample {
+            name: "Fibonacci (10 terms)".into(),
+            content: "0: (=, 0, _, a)\n1: (=, 1, _, b)\n2: (=, 0, _, i)\n3: (J<, i, 10, 5)\n4: (J, _, _, 12)\n5: (PRINT, a, _, _)\n6: (+, a, b, t1)\n7: (=, b, _, a)\n8: (=, t1, _, b)\n9: (+, i, 1, t2)\n10: (=, t2, _, i)\n11: (J, _, _, 3)\n12: (return, 0, _, _)".into(),
         },
     ]
 }

@@ -841,6 +841,18 @@ document.getElementById('btn-convert').addEventListener('click', async () => {
     document.getElementById('steps-output').textContent = r.steps.map(s => `${'='.repeat(50)}\n[${s.title}]\n${s.detail}\n`).join('\n');
     const tbody = document.querySelector('#ir-quad-table tbody');
     tbody.innerHTML = r.quads.map(q => `<tr><td>${q.index}</td><td class="syn-kw">${q.op}</td><td>${q.arg1}</td><td>${q.arg2}</td><td>${q.result}</td></tr>`).join('');
+
+    const execEl = document.getElementById('execution-output');
+    if (r.execution_output) {
+      execEl.textContent = r.execution_output;
+      execEl.style.color = 'var(--primary)';
+    } else if (r.execution_error) {
+      execEl.textContent = 'Error: ' + r.execution_error;
+      execEl.style.color = 'var(--error)';
+    } else {
+      execEl.textContent = 'No output';
+      execEl.style.color = 'var(--on-surface-v)';
+    }
   } catch (e) {
     document.getElementById('llvm-ir-output').textContent = 'Error: ' + e;
   }
