@@ -59,11 +59,29 @@ typst compile 编译原理课程设计演示.typ
 ```
 
 **备注**：
-- 使用polylux包创建演示文稿
 - 16:9比例，适合投影展示
-- 包含20+页幻灯片
+- 包含25页幻灯片
+- 内嵌SVG图片（DFA、CFG、DAG等）
 
-### 3. 讲解文稿（Markdown格式）
+### 3. 终端演示文稿（Markdown格式，用于slides工具）
+
+**文件**：`slides.md`
+
+**内容**：
+- 终端风格演示文稿，使用ASCII艺术绘制流程图、DFA、NFA等
+- 约33页幻灯片，涵盖所有编译器阶段
+- 适合终端环境展示
+
+**使用方法**：
+```bash
+# 安装slides工具
+# go install github.com/maaslalani/slides@latest
+
+# 运行演示
+slides slides.md
+```
+
+### 4. 讲解文稿（Markdown格式）
 
 **文件**：`讲解文稿.md`
 
@@ -120,14 +138,22 @@ open 讲解文稿.md       # macOS
 start 讲解文稿.md      # Windows
 ```
 
+### 4. 运行终端演示
+
+```bash
+slides slides.md
+```
+
 ## 文档结构
 
 ```
 report/
 ├── README.md                           # 本文件
-├── 编译原理课程设计报告.typ              # 课程设计报告
-├── 编译原理课程设计演示.typ              # 演示文稿
-└── 讲解文稿.md                          # 讲解文稿和答辩问题
+├── 编译原理课程设计报告.typ              # 课程设计报告（Typst）
+├── 编译原理课程设计演示.typ              # 演示文稿（Typst）
+├── slides.md                           # 终端演示文稿（slides工具）
+├── 讲解文稿.md                          # 讲解文稿和答辩问题
+└── figures/                            # SVG图片（13个）
 ```
 
 ## 答辩准备
