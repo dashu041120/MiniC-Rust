@@ -833,14 +833,14 @@ document.getElementById('btn-load-ir').addEventListener('click', () => {
 });
 
 document.getElementById('btn-convert').addEventListener('click', async () => {
-  const text = document.getElementById('code-input').value;
-  if (!text.trim()) return;
+  const code = document.getElementById('code-input').value;
+  if (!code.trim()) return;
   try {
-    const r = await invoke('convert_quads_to_ir', { text });
+    const r = await invoke('compile_code_to_llvm', { code });
 
     // Display quadruples in standard format
     const quadsDisplay = document.getElementById('quads-display');
-    quadsDisplay.textContent = r.quads.map(q => `${q.index}: (${q.op}, ${q.arg1}, ${q.arg2}, ${q.result})`).join('\n');
+    quadsDisplay.textContent = r.quads_text;
 
     // Display LLVM IR
     document.getElementById('llvm-ir-output').textContent = r.ir;
@@ -864,9 +864,9 @@ document.getElementById('btn-convert').addEventListener('click', async () => {
 
 document.getElementById('btn-clear-ir').addEventListener('click', () => {
   document.getElementById('code-input').value = '';
-  document.getElementById('quads-display').textContent = '点击"转换为 LLVM IR"查看四元式';
+  document.getElementById('quads-display').textContent = '点击"编译并运行"查看四元式';
   document.getElementById('llvm-ir-output').textContent = '';
-  document.getElementById('execution-output').textContent = '点击"转换为 LLVM IR"后运行查看结果';
+  document.getElementById('execution-output').textContent = '点击"编译并运行"后查看结果';
 });
 
 // ── Resizer ──

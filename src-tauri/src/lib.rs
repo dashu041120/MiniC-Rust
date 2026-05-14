@@ -26,6 +26,7 @@ pub fn run() {
             commands::open_file,
             commands::save_file,
             ir_converter::convert_quads_to_ir,
+            ir_converter::compile_code_to_llvm,
             ir_converter::list_ir_examples,
         ])
         .run(tauri::generate_context!())

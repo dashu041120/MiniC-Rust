@@ -198,7 +198,7 @@
             <!-- IR Converter Page -->
             <div id="page-ir-converter" class="page">
                 <div class="page-tabs" id="ir-tabs">
-                    <button class="tab active" data-tab="ir-converter">四元式转换</button>
+                    <button class="tab active" data-tab="ir-converter">代码转换</button>
                     <button class="tab" data-tab="ir-docs">任务说明与文档</button>
                 </div>
 
@@ -210,7 +210,7 @@
                             <select id="ir-example-select" class="select"></select>
                             <button class="btn btn-outline" id="btn-load-ir">加载</button>
                             <button class="btn btn-outline" id="btn-open-ir">打开</button>
-                            <button class="btn btn-primary" id="btn-convert">转换为 LLVM IR</button>
+                            <button class="btn btn-primary" id="btn-convert">编译并运行</button>
                             <button class="btn btn-outline" id="btn-clear-ir">清空</button>
                         </div>
                     </div>
@@ -218,13 +218,13 @@
                         <div class="panel">
                             <div class="split-v">
                                 <div class="panel">
-                                    <div class="panel-header">代码输入区</div>
+                                    <div class="panel-header">Mini-C 代码输入</div>
                                     <textarea id="code-input" class="code-editor simple-editor" placeholder="在此输入 Mini-C 代码..." spellcheck="false"></textarea>
                                 </div>
                                 <div class="resizer resizer-v"></div>
                                 <div class="panel">
                                     <div class="panel-header">四元式 (标准格式: N: (OP, arg1, arg2, result))</div>
-                                    <pre class="ir-output" id="quads-display">点击"转换为 LLVM IR"查看四元式</pre>
+                                    <pre class="ir-output" id="quads-display">点击"编译并运行"查看四元式</pre>
                                 </div>
                             </div>
                         </div>
@@ -238,7 +238,7 @@
                                 <div class="resizer resizer-v"></div>
                                 <div class="panel">
                                     <div class="panel-header">运行结果</div>
-                                    <pre class="ir-output" id="execution-output" style="color: var(--primary);">点击"转换为 LLVM IR"后运行查看结果</pre>
+                                    <pre class="ir-output" id="execution-output" style="color: var(--primary);">点击"编译并运行"后查看结果</pre>
                                 </div>
                             </div>
                         </div>

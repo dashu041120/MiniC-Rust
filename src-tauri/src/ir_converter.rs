@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use regex::Regex;
 use std::fs;
 use std::process::Command;
+use std::path::PathBuf;
 
 const PRINTF_DECLS: &str = r#"@.str = private unnamed_addr constant [4 x i8] c"%d\0A\00", align 1
 
@@ -333,28 +334,106 @@ pub fn convert_quads_to_ir(text: String) -> Result<ConversionResult, String> {
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CodeConversionResult {
+    pub quads_text: String,
+    pub quads: Vec<Quadruple>,
+    pub ir: String,
+    pub execution_output: Option<String>,
+    pub execution_error: Option<String>,
+}
+
+fn find_compiler() -> Option<PathBuf> {
+    let candidates = [
+        PathBuf::from("../target/release/minic"),
+        PathBuf::from("../target/debug/minic"),
+        PathBuf::from("target/release/minic"),
+        PathBuf::from("target/debug/minic"),
+    ];
+    for c in &candidates {
+        if c.is_file() {
+            return Some(c.clone());
+        }
+    }
+    None
+}
+
+fn run_compiler_command(command: &str, source: &str) -> Result<String, String> {
+    let compiler = find_compiler().ok_or("minic binary not found. Run: cargo build --release")?;
+
+    let tmp_path = "/tmp/minic_converter_input.mini";
+    fs::write(tmp_path, source).map_err(|e| format!("Failed to write temp file: {}", e))?;
+
+    let output = Command::new(&compiler)
+        .arg(command)
+        .arg(tmp_path)
+        .output()
+        .map_err(|e| format!("Failed to run compiler: {}", e))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+
+    if !output.status.success() && !stderr.is_empty() {
+        return Err(stderr);
+    }
+
+    Ok(stdout)
+}
+
+#[tauri::command]
+pub fn compile_code_to_llvm(code: String) -> Result<CodeConversionResult, String> {
+    // Step 1: Compile code to quadruples
+    let quads_text = run_compiler_command("quads", &code)?;
+
+    // Step 2: Parse quadruples
+    let quads: Vec<Quadruple> = quads_text.lines()
+        .filter_map(|line| parse_quad(line))
+        .collect();
+
+    if quads.is_empty() {
+        return Err("Failed to generate quadruples from code".into());
+    }
+
+    // Step 3: Convert quadruples to LLVM IR
+    let (ir, _steps) = convert(&quads);
+
+    // Step 4: Execute LLVM IR
+    let (execution_output, execution_error) = match execute_llvm_ir(&ir) {
+        Ok(output) => (Some(output), None),
+        Err(e) => (None, Some(e)),
+    };
+
+    Ok(CodeConversionResult {
+        quads_text,
+        quads,
+        ir,
+        execution_output,
+        execution_error,
+    })
+}
+
 #[tauri::command]
 pub fn list_ir_examples() -> Vec<IrExample> {
     vec![
         IrExample {
             name: "Basic Arithmetic".into(),
-            content: "0: (=, 10, _, a)\n1: (=, 20, _, b)\n2: (+, a, b, t1)\n3: (=, t1, _, c)\n4: (return, c, _, _)".into(),
+            content: "int main() {\n    int a = 10;\n    int b = 20;\n    int c = a + b;\n    print(c);\n    return 0;\n}".into(),
         },
         IrExample {
             name: "Conditional (max)".into(),
-            content: "0: (=, 10, _, a)\n1: (=, 20, _, b)\n2: (J>, a, b, 4)\n3: (J, _, _, 6)\n4: (=, a, _, max)\n5: (J, _, _, 7)\n6: (=, b, _, max)\n7: (return, max, _, _)".into(),
-        },
-        IrExample {
-            name: "Multi-branch".into(),
-            content: "0: (=, 5, _, x)\n1: (=, 10, _, y)\n2: (=, 0, _, result)\n3: (J<, x, y, 5)\n4: (J, _, _, 8)\n5: (+, x, y, t1)\n6: (=, t1, _, result)\n7: (J, _, _, 11)\n8: (-, x, y, t2)\n9: (=, t2, _, result)\n10: (J, _, _, 11)\n11: (return, result, _, _)".into(),
+            content: "int main() {\n    int a = 10;\n    int b = 20;\n    int max;\n    if (a > b) {\n        max = a;\n    } else {\n        max = b;\n    }\n    print(max);\n    return 0;\n}".into(),
         },
         IrExample {
             name: "Loop Sum (1..5)".into(),
-            content: "0: (=, 1, _, i)\n1: (=, 0, _, sum)\n2: (J<=, i, 5, 4)\n3: (J, _, _, 9)\n4: (+, sum, i, t1)\n5: (=, t1, _, sum)\n6: (+, i, 1, t2)\n7: (=, t2, _, i)\n8: (J, _, _, 2)\n9: (return, sum, _, _)".into(),
+            content: "int main() {\n    int i = 1;\n    int sum = 0;\n    while (i <= 5) {\n        sum = sum + i;\n        i = i + 1;\n    }\n    print(sum);\n    return 0;\n}".into(),
         },
         IrExample {
             name: "Fibonacci (10 terms)".into(),
-            content: "0: (=, 0, _, a)\n1: (=, 1, _, b)\n2: (=, 0, _, i)\n3: (J<, i, 10, 5)\n4: (J, _, _, 12)\n5: (PRINT, a, _, _)\n6: (+, a, b, t1)\n7: (=, b, _, a)\n8: (=, t1, _, b)\n9: (+, i, 1, t2)\n10: (=, t2, _, i)\n11: (J, _, _, 3)\n12: (return, 0, _, _)".into(),
+            content: "int main() {\n    int a = 0;\n    int b = 1;\n    int i = 0;\n    while (i < 10) {\n        print(a);\n        int temp = a + b;\n        a = b;\n        b = temp;\n        i = i + 1;\n    }\n    return 0;\n}".into(),
+        },
+        IrExample {
+            name: "Factorial".into(),
+            content: "int main() {\n    int n = 5;\n    int result = 1;\n    int i = 1;\n    while (i <= n) {\n        result = result * i;\n        i = i + 1;\n    }\n    print(result);\n    return 0;\n}".into(),
         },
     ]
 }
