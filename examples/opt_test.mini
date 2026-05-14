@@ -1,0 +1,30 @@
+// Optimization test: CSE + constant propagation
+int main() {
+    int a = 10;
+    int b = 3;
+
+    // Common subexpression: a+b appears twice, a*b appears twice
+    int x = a + b;
+    int y = a + b;
+    int z = a * b;
+    int w = a * b;
+
+    print(x);  // 13
+    print(y);  // 13
+    print(z);  // 30
+    print(w);  // 30
+
+    // Constant folding: 5+3 should become 8
+    int c = 5 + 3;
+    int d = 10 - 4;
+    int e = 2 * 6;
+    print(c);  // 8
+    print(d);  // 6
+    print(e);  // 12
+
+    // Nested: uses previous results
+    int r = x + z;
+    print(r);  // 43
+
+    return 0;
+}

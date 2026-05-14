@@ -8,15 +8,11 @@ use rfd::FileDialog;
 
 fn project_root() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_default();
-    // Walk up from the exe path to find the project root
-    // In dev mode, exe is in src-tauri/target/debug/mini-c-gui
     let mut dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
     for _ in 0..8 {
-        // Project root has examples/ and src/ (the main compiler)
         if dir.join("examples").exists() && dir.join("src").join("main.rs").exists() {
             return dir;
         }
-        // Or has src-tauri/ (we're in a child dir of the project root)
         if dir.join("src-tauri").exists() && dir.join("examples").exists() {
             return dir;
         }
@@ -24,7 +20,6 @@ fn project_root() -> PathBuf {
             dir = parent.to_path_buf();
         } else { break; }
     }
-    // Fallback: check CWD and common patterns
     let cwd = std::env::current_dir().unwrap_or_default();
     for candidate in [&cwd, &cwd.join(".."), &cwd.join("../..")]  {
         let c = candidate.canonicalize().unwrap_or(candidate.clone());
@@ -46,7 +41,6 @@ fn find_compiler() -> Option<PathBuf> {
             return Some(c.clone());
         }
     }
-    // try which
     if let Ok(output) = Command::new("which").arg("minic").output() {
         if output.status.success() {
             let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -60,26 +54,26 @@ fn find_compiler() -> Option<PathBuf> {
 
 fn run_minic(command: &str, source: &str) -> Result<(String, String), String> {
     let compiler = find_compiler().ok_or("minic binary not found. Run: cargo build --release")?;
-    
+
     let mut tmp = NamedTempFile::with_suffix(".mini")
         .map_err(|e| format!("Failed to create temp file: {}", e))?;
     tmp.write_all(source.as_bytes())
         .map_err(|e| format!("Failed to write temp file: {}", e))?;
     let tmp_path = tmp.path().to_string_lossy().to_string();
-    
+
     let output = Command::new(&compiler)
         .arg(command)
         .arg(&tmp_path)
         .output()
         .map_err(|e| format!("Failed to run compiler: {}", e))?;
-    
+
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    
+
     if !output.status.success() && !stderr.is_empty() {
         return Err(stderr);
     }
-    
+
     Ok((stdout, stderr))
 }
 
@@ -95,8 +89,10 @@ pub struct AnalyzeAllResult {
     pub tokens: Option<String>,
     pub ir: Option<String>,
     pub quads: Option<String>,
+    pub blocks_pre: Option<String>,
     pub cfg: Option<String>,
     pub dag: Option<String>,
+    pub blocks_post: Option<String>,
     pub cfg_post: Option<String>,
     pub bonus: Option<String>,
     pub trace: Option<String>,
@@ -143,8 +139,44 @@ pub fn compile_quads(source: String) -> CompileResult {
 }
 
 #[tauri::command]
+pub fn compile_blocks(source: String) -> CompileResult {
+    match run_minic("blocks", &source) {
+        Ok((stdout, stderr)) => CompileResult { stdout, stderr, success: true },
+        Err(e) => CompileResult { stdout: String::new(), stderr: e, success: false },
+    }
+}
+
+#[tauri::command]
 pub fn compile_cfg(source: String) -> CompileResult {
     match run_minic("cfg", &source) {
+        Ok((stdout, stderr)) => {
+            CompileResult { stdout: dot_to_svg(&stdout), stderr, success: true }
+        },
+        Err(e) => CompileResult { stdout: String::new(), stderr: e, success: false },
+    }
+}
+
+#[tauri::command]
+pub fn compile_blocks_post(source: String) -> CompileResult {
+    match run_minic("blocks-post", &source) {
+        Ok((stdout, stderr)) => CompileResult { stdout, stderr, success: true },
+        Err(e) => CompileResult { stdout: String::new(), stderr: e, success: false },
+    }
+}
+
+#[tauri::command]
+pub fn compile_cfg_post(source: String) -> CompileResult {
+    match run_minic("cfg-post", &source) {
+        Ok((stdout, stderr)) => {
+            CompileResult { stdout: dot_to_svg(&stdout), stderr, success: true }
+        },
+        Err(e) => CompileResult { stdout: String::new(), stderr: e, success: false },
+    }
+}
+
+#[tauri::command]
+pub fn compile_dag(source: String) -> CompileResult {
+    match run_minic("dag", &source) {
         Ok((stdout, stderr)) => {
             CompileResult { stdout: dot_to_svg(&stdout), stderr, success: true }
         },
@@ -171,12 +203,12 @@ pub fn compile_json(source: String) -> CompileResult {
 fn dot_to_svg(dot_str: &str) -> String {
     use std::process::{Command, Stdio};
     use std::io::Write;
-    
+
     let mut child = match Command::new("dot")
         .arg("-Tsvg")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .spawn() 
+        .spawn()
     {
         Ok(child) => child,
         Err(e) => return format!("Graphviz 'dot' command failed to start: {}\n\nRaw DOT:\n{}", e, dot_str),
@@ -201,13 +233,18 @@ fn dot_to_svg(dot_str: &str) -> String {
 #[tauri::command]
 pub fn analyze_all(source: String) -> AnalyzeAllResult {
     let mut result = AnalyzeAllResult {
-        tokens: None, ir: None, quads: None, cfg: None, dag: None, cfg_post: None, bonus: None, trace: None, json: None,
+        tokens: None, ir: None, quads: None,
+        blocks_pre: None, cfg: None, dag: None,
+        blocks_post: None, cfg_post: None,
+        bonus: None, trace: None, json: None,
         errors: Vec::new(),
     };
-    
+
     for (cmd, field) in [
         ("tokens", "tokens"), ("ir", "ir"), ("quads", "quads"),
-        ("cfg", "cfg"), ("dag", "dag"), ("cfg-post", "cfg_post"), ("bonus", "bonus"), ("trace", "trace"), ("json", "json"),
+        ("blocks", "blocks_pre"), ("cfg", "cfg"), ("dag", "dag"),
+        ("blocks-post", "blocks_post"), ("cfg-post", "cfg_post"),
+        ("bonus", "bonus"), ("trace", "trace"), ("json", "json"),
     ] {
         match run_minic(cmd, &source) {
             Ok((stdout, _)) => {
@@ -215,8 +252,10 @@ pub fn analyze_all(source: String) -> AnalyzeAllResult {
                     "tokens" => result.tokens = Some(stdout),
                     "ir" => result.ir = Some(stdout),
                     "quads" => result.quads = Some(stdout),
+                    "blocks_pre" => result.blocks_pre = Some(stdout),
                     "cfg" => result.cfg = Some(dot_to_svg(&stdout)),
                     "dag" => result.dag = Some(dot_to_svg(&stdout)),
+                    "blocks_post" => result.blocks_post = Some(stdout),
                     "cfg_post" => result.cfg_post = Some(dot_to_svg(&stdout)),
                     "bonus" => result.bonus = Some(stdout),
                     "trace" => result.trace = Some(stdout),
@@ -235,7 +274,7 @@ pub fn list_examples() -> Vec<ExampleFile> {
     let root = project_root();
     let examples_dir = root.join("examples");
     let mut examples = Vec::new();
-    
+
     if let Ok(entries) = std::fs::read_dir(&examples_dir) {
         let mut entries: Vec<_> = entries.filter_map(|e| e.ok()).collect();
         entries.sort_by_key(|e| e.file_name());

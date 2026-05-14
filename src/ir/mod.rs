@@ -240,11 +240,11 @@ impl IrProgram {
         out
     }
 
-    /// Format as quadruples
+    /// Format as quadruples in standard textbook format: (0) (OP, arg1, arg2, result)
     pub fn display_quadruples(&self) -> String {
         let mut out = String::new();
         for (i, inst) in self.instructions.iter().enumerate() {
-            out.push_str(&format!("{:4}: {}\n", i, inst.to_quadruple()));
+            out.push_str(&format!("({}) {}\n", i, inst.to_quadruple()));
         }
         out
     }

@@ -21,9 +21,11 @@ fn main() {
         eprintln!("  ir <file>         - Show intermediate representation");
         eprintln!("  quads <file>      - Show quadruples");
         eprintln!("  tokens <file>     - Show tokens");
-        eprintln!("  cfg <file>        - Show control flow graph (DOT format)");
-        eprintln!("  cfg-post <file>   - Show optimized control flow graph (DOT format)");
-        eprintln!("  dag <file>        - Show DAGs for basic blocks (DOT format)");
+        eprintln!("  blocks <file>     - Show basic blocks (pre-optimization)");
+        eprintln!("  cfg <file>        - Show control flow graph pre-optimization (DOT)");
+        eprintln!("  blocks-post <file> - Show basic blocks (post-optimization)");
+        eprintln!("  cfg-post <file>   - Show control flow graph post-optimization (DOT)");
+        eprintln!("  dag <file>        - Show DAGs for basic blocks (DOT)");
         eprintln!("  bonus <file>      - Run bonus analysis (Liveness, Loops)");
         eprintln!("  trace <file>      - Run with execution trace");
         eprintln!("  json <file>       - Export IR as JSON");
@@ -45,7 +47,9 @@ fn main() {
         "ir" => cmd_ir(filename),
         "quads" => cmd_quads(filename),
         "tokens" => cmd_tokens(filename),
+        "blocks" => cmd_blocks(filename),
         "cfg" => cmd_cfg(filename),
+        "blocks-post" => cmd_blocks_post(filename),
         "cfg-post" => cmd_cfg_post(filename),
         "dag" => cmd_dag(filename),
         "bonus" => cmd_bonus(filename),
@@ -136,6 +140,25 @@ fn cmd_tokens(filename: &str) {
     }
 }
 
+fn cmd_blocks(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(ir) => {
+            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+            cfg.rename_blocks();
+            print!("{}", cfg.display_blocks());
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
 fn cmd_cfg(filename: &str) {
     let source = fs::read_to_string(filename).unwrap_or_else(|e| {
         eprintln!("Error reading file: {}", e);
@@ -144,8 +167,46 @@ fn cmd_cfg(filename: &str) {
 
     match compile_to_ir(&source) {
         Ok(ir) => {
-            let cfg = ir::optimize::Cfg::from_ir(&ir);
+            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+            cfg.rename_blocks();
             println!("{}", cfg.to_dot());
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
+fn cmd_blocks_post(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(ir) => {
+            // 1. Apply traditional optimizations on IR
+            let mut optimized_ir = ir.clone();
+            ir::optimize::constant_fold(&mut optimized_ir);
+            ir::optimize::algebraic_simplify(&mut optimized_ir);
+            ir::optimize::constant_fold_cmp(&mut optimized_ir);
+            ir::optimize::propagate_constants(&mut optimized_ir);
+            ir::optimize::branch_fold(&mut optimized_ir);
+
+            // 3. Rebuild CFG from optimized IR
+            let mut cfg = ir::optimize::Cfg::from_ir(&optimized_ir);
+
+            // 4. Apply DAG-based optimization (CSE within each block)
+            ir::dag::optimize_cfg_with_dag(&mut cfg);
+
+            // 5. Eliminate dead blocks
+            cfg.eliminate_dead_blocks();
+
+            // 6. Rename blocks to b1, b2, ...
+            cfg.rename_blocks();
+
+            print!("{}", cfg.display_blocks());
         }
         Err(e) => {
             eprintln!("Error: {}", e);
@@ -161,15 +222,27 @@ fn cmd_cfg_post(filename: &str) {
     });
 
     match compile_to_ir(&source) {
-        Ok(mut ir) => {
-            ir::optimize::constant_fold(&mut ir);
-            ir::optimize::algebraic_simplify(&mut ir);
-            ir::optimize::constant_fold_cmp(&mut ir);
-            ir::optimize::propagate_constants(&mut ir);
-            ir::optimize::branch_fold(&mut ir);
-            // Rebuild CFG from optimized IR (branch_fold changes CJump->Jump)
-            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+        Ok(ir) => {
+            // 1. Apply traditional optimizations on IR
+            let mut optimized_ir = ir.clone();
+            ir::optimize::constant_fold(&mut optimized_ir);
+            ir::optimize::algebraic_simplify(&mut optimized_ir);
+            ir::optimize::constant_fold_cmp(&mut optimized_ir);
+            ir::optimize::propagate_constants(&mut optimized_ir);
+            ir::optimize::branch_fold(&mut optimized_ir);
+
+            // 2. Build CFG from optimized IR
+            let mut cfg = ir::optimize::Cfg::from_ir(&optimized_ir);
+
+            // 3. Apply DAG-based optimization (CSE within each block)
+            ir::dag::optimize_cfg_with_dag(&mut cfg);
+
+            // 4. Eliminate dead blocks
             cfg.eliminate_dead_blocks();
+
+            // 5. Rename blocks to b1, b2, ...
+            cfg.rename_blocks();
+
             println!("{}", cfg.to_dot());
         }
         Err(e) => {
@@ -186,13 +259,10 @@ fn cmd_dag(filename: &str) {
     });
 
     match compile_to_ir(&source) {
-        Ok(mut ir) => {
-            ir::optimize::constant_fold(&mut ir);
-            ir::optimize::algebraic_simplify(&mut ir);
-            ir::optimize::constant_fold_cmp(&mut ir);
-            ir::optimize::propagate_constants(&mut ir);
-            ir::optimize::branch_fold(&mut ir);
-            let cfg = ir::optimize::Cfg::from_ir(&ir);
+        Ok(ir) => {
+            // Build CFG from original IR (pre-optimization) and generate DAGs
+            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+            cfg.rename_blocks();
             println!("{}", ir::dag::generate_dags_dot(&cfg));
         }
         Err(e) => {
@@ -209,13 +279,9 @@ fn cmd_bonus(filename: &str) {
     });
 
     match compile_to_ir(&source) {
-        Ok(mut ir) => {
-            ir::optimize::constant_fold(&mut ir);
-            ir::optimize::algebraic_simplify(&mut ir);
-            ir::optimize::constant_fold_cmp(&mut ir);
-            ir::optimize::propagate_constants(&mut ir);
-            ir::optimize::branch_fold(&mut ir);
-            let cfg = ir::optimize::Cfg::from_ir(&ir);
+        Ok(ir) => {
+            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+            cfg.rename_blocks();
             println!("{}", ir::dag::generate_bonus_report(&cfg));
         }
         Err(e) => {
@@ -313,7 +379,6 @@ fn cmd_llvm_run(filename: &str) {
             let mut gen = ir::llvm::LlvmGenerator::new();
             let llvm_ir = gen.generate(&ir_program);
 
-            // Write LLVM IR to temp file
             let ll_path = "/tmp/minic_out.ll";
             let out_path = "/tmp/minic_out";
             fs::write(ll_path, &llvm_ir).unwrap_or_else(|e| {
@@ -321,7 +386,6 @@ fn cmd_llvm_run(filename: &str) {
                 process::exit(1);
             });
 
-            // Compile with clang
             let compile_result = process::Command::new("clang")
                 .args([ll_path, "-o", out_path, "-Wno-override-module"])
                 .output();
@@ -330,7 +394,6 @@ fn cmd_llvm_run(filename: &str) {
                     if !output.status.success() {
                         eprintln!("clang compilation failed:");
                         eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-                        // Also print the LLVM IR for debugging
                         eprintln!("\nGenerated LLVM IR:\n{}", llvm_ir);
                         process::exit(1);
                     }
@@ -341,7 +404,6 @@ fn cmd_llvm_run(filename: &str) {
                 }
             }
 
-            // Run the compiled program (inherit stdin so scanf can read)
             let run_result = process::Command::new(out_path)
                 .stdin(process::Stdio::inherit())
                 .stdout(process::Stdio::piped())

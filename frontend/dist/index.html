@@ -90,8 +90,10 @@
                             <button class="tab" data-tab="ast">语法树(AST)</button>
                             <button class="tab" data-tab="ir">中间代码(IR)</button>
                             <button class="tab" data-tab="quads">四元式(Quads)</button>
+                            <button class="tab" data-tab="blocks-pre">优化前基本块</button>
                             <button class="tab" data-tab="cfg">优化前流图</button>
                             <button class="tab" data-tab="dag">基本块DAG</button>
+                            <button class="tab" data-tab="blocks-post">优化后基本块</button>
                             <button class="tab" data-tab="cfg-post">优化后流图</button>
                             <button class="tab" data-tab="bonus">数据流与循环</button>
                             <button class="tab" data-tab="trace">执行轨迹</button>
@@ -109,20 +111,21 @@
                             <pre class="ir-output" id="ir-output"></pre>
                         </div>
                         <div class="tab-content" id="tab-quads">
-                            <table class="data-table" id="quad-table">
-                                <thead><tr><th>索引</th><th>操作符(Op)</th><th>参数1(Arg1)</th><th>参数2(Arg2)</th><th>结果(Result)</th></tr></thead>
-                                <tbody></tbody>
-                            </table>
+                            <pre class="ir-output" id="quads-output"></pre>
+                        </div>
+                        <div class="tab-content" id="tab-blocks-pre">
+                            <pre class="ir-output" id="blocks-pre-output"></pre>
                         </div>
                         <div class="tab-content" id="tab-cfg">
                             <div class="cfg-container" id="cfg-container">
                                 <div class="cfg-placeholder">Compile a program to see the Control Flow Graph</div>
-                                <img id="cfg-image" class="cfg-image" style="display:none" alt="CFG">
                             </div>
                             <div class="cfg-controls">
                                 <button class="btn btn-icon" id="cfg-zoom-in">+</button>
                                 <button class="btn btn-icon" id="cfg-zoom-out">−</button>
                                 <button class="btn btn-icon" id="cfg-fit">Fit</button>
+                                <button class="btn btn-icon btn-export" id="cfg-export-svg" title="导出SVG">SVG</button>
+                                <button class="btn btn-icon btn-export" id="cfg-export-png" title="导出PNG">PNG</button>
                             </div>
                         </div>
                         <div class="tab-content" id="tab-dag">
@@ -133,7 +136,12 @@
                                 <button class="btn btn-icon" id="dag-zoom-in">+</button>
                                 <button class="btn btn-icon" id="dag-zoom-out">−</button>
                                 <button class="btn btn-icon" id="dag-fit">Fit</button>
+                                <button class="btn btn-icon btn-export" id="dag-export-svg" title="导出SVG">SVG</button>
+                                <button class="btn btn-icon btn-export" id="dag-export-png" title="导出PNG">PNG</button>
                             </div>
+                        </div>
+                        <div class="tab-content" id="tab-blocks-post">
+                            <pre class="ir-output" id="blocks-post-output"></pre>
                         </div>
                         <div class="tab-content" id="tab-cfg-post">
                             <div class="cfg-container" id="cfg-post-container">
@@ -143,6 +151,8 @@
                                 <button class="btn btn-icon" id="cfg-post-zoom-in">+</button>
                                 <button class="btn btn-icon" id="cfg-post-zoom-out">−</button>
                                 <button class="btn btn-icon" id="cfg-post-fit">Fit</button>
+                                <button class="btn btn-icon btn-export" id="cfg-post-export-svg" title="导出SVG">SVG</button>
+                                <button class="btn btn-icon btn-export" id="cfg-post-export-png" title="导出PNG">PNG</button>
                             </div>
                         </div>
                         <div class="tab-content" id="tab-bonus">

@@ -41,14 +41,16 @@ fn is_number(s: &str) -> bool {
 fn parse_quad(line: &str) -> Option<Quadruple> {
     let line = line.trim();
     if line.is_empty() { return None; }
-    let re = Regex::new(r"(\d+)\s*:\s*\(([^,]+),\s*([^,]+),\s*([^,]+),\s*([^)]+)\)").ok()?;
+    // Support both formats: "0: (OP, ...)" and "(0) (OP, ...)"
+    let re = Regex::new(r"(?:\((\d+)\)|(\d+))\s*[):]\s*\(([^,]+),\s*([^,]+),\s*([^,]+),\s*([^)]+)\)").ok()?;
     let caps = re.captures(line)?;
+    let index_str = if let Some(m) = caps.get(1) { m.as_str() } else { caps.get(2)?.as_str() };
     Some(Quadruple {
-        index: caps[1].parse().ok()?,
-        op: caps[2].trim().to_string(),
-        arg1: caps[3].trim().to_string(),
-        arg2: caps[4].trim().to_string(),
-        result: caps[5].trim().to_string(),
+        index: index_str.parse().ok()?,
+        op: caps[3].trim().to_string(),
+        arg1: caps[4].trim().to_string(),
+        arg2: caps[5].trim().to_string(),
+        result: caps[6].trim().to_string(),
     })
 }
 

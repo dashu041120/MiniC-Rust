@@ -34,7 +34,6 @@ function setupTabs(containerSel) {
         barTabs.forEach(t => t.classList.remove('active'));
         tab.classList.add('active');
         const tabId = 'tab-' + tab.dataset.tab;
-        // Find sibling tab-contents
         const tabBar = tab.parentElement;
         let sibling = tabBar.nextElementSibling;
         while (sibling) {
@@ -55,17 +54,17 @@ let currentErrors = [];
 function highlight(code) {
   let html = '';
   const regex = /(\/\/[^\n]*|"[^"]*"|'[^']*'|\b(?:if|else|while|do|for|return|break|continue|print|input|const)\b|\b(?:int|float|void|char)\b|\b[a-zA-Z_]\w*(?=\s*\()|\b\d+(?:\.\d+)?\b|[+\-*/%=<>!&|]+)/g;
-  
+
   let lastIdx = 0;
   let match;
   while ((match = regex.exec(code)) !== null) {
     const text = code.substring(lastIdx, match.index).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     html += text;
-    
+
     let token = match[0];
     const safeToken = token.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     let spanClass = '';
-    
+
     if (token.startsWith('//')) spanClass = 'syn-cmt';
     else if (token.startsWith('"') || token.startsWith("'")) spanClass = 'syn-str';
     else if (/^(if|else|while|do|for|return|break|continue|print|input|const)$/.test(token)) spanClass = 'syn-kw';
@@ -73,29 +72,24 @@ function highlight(code) {
     else if (/^[a-zA-Z_]\w*$/.test(token)) spanClass = 'syn-fn';
     else if (/^\d/.test(token)) spanClass = 'syn-num';
     else if (/^[+\-*/%=<>!&|]+$/.test(token)) spanClass = 'syn-op';
-    
-    // Check if there is an error in this token (Semantic or parsing)
-    // To do this simply, we see if the token line/col or string matches any error.
+
     let isError = false;
     let errorMsg = '';
-    
-    // We compute line and col for the start of the token
+
     const prefix = code.substring(0, match.index);
     const line = prefix.split('\n').length;
-    
+
     for (const err of currentErrors) {
-      // Lex/Parse error matches line number exactly
       if (err.line === line && err.isSyntax) {
          isError = true; errorMsg = err.msg; break;
       }
-      // Semantic errors might not have line number, match by token word if it's an identifier or function
       if (!err.isSyntax && (spanClass === '' || spanClass === 'syn-fn' || spanClass === 'syn-kw')) {
          if (err.msg.includes(`'${token}'`) || err.msg.includes(` ${token} `)) {
             isError = true; errorMsg = err.msg; break;
          }
       }
     }
-    
+
     if (isError) {
       html += `<span class="${spanClass} error-squiggly" title="${errorMsg.replace(/"/g, '&quot;')}">${safeToken}</span>`;
     } else if (spanClass) {
@@ -103,10 +97,10 @@ function highlight(code) {
     } else {
       html += safeToken;
     }
-    
+
     lastIdx = regex.lastIndex;
   }
-  
+
   html += code.substring(lastIdx).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   return html;
 }
@@ -144,14 +138,13 @@ function realTimeCheck() {
         const errors = r.stderr.split('\n').filter(l => l.trim());
         setProblems(errors);
         setStatus('发现错误');
-        
+
         currentErrors = errors.map(e => {
             const m = e.match(/at (\d+):(\d+): (.*)/);
             if (m) return { isSyntax: true, line: parseInt(m[1]), col: parseInt(m[2]), msg: e };
             return { isSyntax: false, msg: e };
         });
       }
-      // Re-highlight to show squigglies without moving cursor
       highlightEl.innerHTML = highlight(editor.value) + '\n';
     } catch (e) {}
   }, 600);
@@ -171,7 +164,7 @@ function getSuggestions(prefix) {
   funcs.forEach(m => {
       if (!/^(if|while|for|print|input)$/.test(m[1])) items.set(m[1], 'func');
   });
-  
+
   let res = [];
   for (let [k, v] of items.entries()) {
     if (k.startsWith(prefix) && k !== prefix) {
@@ -193,35 +186,33 @@ function showAutocomplete() {
     autocompletePopup.style.display = 'none';
     return;
   }
-  
+
   const prefix = match[0];
   acItems = getSuggestions(prefix);
   if (acItems.length === 0) {
     autocompletePopup.style.display = 'none';
     return;
   }
-  
+
   acPrefixLength = prefix.length;
   acSelectedIdx = 0;
-  
-  // Position popup exactly over cursor roughly
+
   const lines = textBefore.split('\n');
   const col = lines[lines.length - 1].length;
   const row = lines.length;
   const rect = editor.getBoundingClientRect();
-  
-  // Approximate cursor position mapping (hack for textarea)
-  const lh = 22; // approx line height
-  const cw = 8.5; // approx char width
+
+  const lh = 22;
+  const cw = 8.5;
   autocompletePopup.style.left = (rect.left + 50 + col * cw - editor.scrollLeft) + 'px';
   autocompletePopup.style.top = (rect.top + row * lh - editor.scrollTop + 5) + 'px';
   autocompletePopup.style.display = 'flex';
-  
+
   renderAutocomplete();
 }
 
 function renderAutocomplete() {
-  autocompletePopup.innerHTML = acItems.map((item, i) => 
+  autocompletePopup.innerHTML = acItems.map((item, i) =>
     `<div class="autocomplete-item ${i === acSelectedIdx ? 'selected' : ''}" data-idx="${i}">
       ${item.label} <span class="kind">${item.kind}</span>
     </div>`
@@ -304,7 +295,7 @@ editor.addEventListener('keydown', e => {
     const line = editor.value.substring(0, s).split('\n').pop();
     let indent = line.match(/^(\s*)/)[1];
     if (line.trimEnd().endsWith('{')) indent += '    ';
-    
+
     const nextChar = editor.value[s];
     if (line.trimEnd().endsWith('{') && nextChar === '}') {
       const prevIndent = line.match(/^(\s*)/)[1];
@@ -417,7 +408,6 @@ function setStatus(text) { document.getElementById('status-text').textContent = 
 
 document.getElementById('btn-run').addEventListener('click', async () => {
   setOutput('运行中...\n'); setProblems([]); setStatus('运行中...');
-  // Switch to output tab
   document.querySelector('#bottom-tabs .tab[data-tab="output"]').click();
   try {
     const r = await invoke('compile_run', { source: editor.value });
@@ -462,13 +452,19 @@ function showIR(output) {
 }
 
 function showQuads(output) {
-  const tbody = document.querySelector('#quad-table tbody');
-  const rows = output.split('\n').filter(l => !l.startsWith('===')).map(l => {
-    const m = l.match(/\s*(\d+):\s*\((\w+),\s*([^,]*),\s*([^,]*),\s*([^)]*)\)/);
-    return m ? `<tr><td>${m[1]}</td><td class="syn-kw">${m[2]}</td><td>${m[3].trim()}</td><td>${m[4].trim()}</td><td>${m[5].trim()}</td></tr>` : '';
-  }).join('');
-  tbody.innerHTML = rows;
+  // Display raw quadruples text in pre format (new format: (0) (OP, arg1, arg2, result))
+  document.getElementById('quads-output').textContent = output;
   document.querySelector('#viz-tabs .tab[data-tab="quads"]').click();
+}
+
+function showBlocksPre(output) {
+  document.getElementById('blocks-pre-output').textContent = output;
+  document.querySelector('#viz-tabs .tab[data-tab="blocks-pre"]').click();
+}
+
+function showBlocksPost(output) {
+  document.getElementById('blocks-post-output').textContent = output;
+  document.querySelector('#viz-tabs .tab[data-tab="blocks-post"]').click();
 }
 
 let cfgScale = 1.0;
@@ -477,7 +473,6 @@ function showCFG(output) {
   const container = document.getElementById('cfg-container');
   if (output.includes('<svg')) {
     container.innerHTML = output.substring(output.indexOf('<svg'));
-    // Make SVG responsive and readable
     const svg = container.querySelector('svg');
     if (svg) {
       cfgScale = 1.0;
@@ -486,7 +481,6 @@ function showCFG(output) {
       svg.dataset.origHeight = svg.getAttribute('height') || '100%';
       svg.style.width = svg.dataset.origWidth;
       svg.style.height = svg.dataset.origHeight;
-      // Invert colors for dark mode
       svg.style.filter = 'invert(1) hue-rotate(180deg)';
     }
   } else {
@@ -585,6 +579,67 @@ document.getElementById('cfg-post-zoom-in')?.addEventListener('click', () => { c
 document.getElementById('cfg-post-zoom-out')?.addEventListener('click', () => { cfgPostScale /= 1.2; updateCfgPostZoom(); });
 document.getElementById('cfg-post-fit')?.addEventListener('click', () => { cfgPostScale = 1.0; updateCfgPostZoom(); });
 
+// ── SVG/PNG Export ──
+function exportSvg(containerId, filename) {
+  const svg = document.querySelector(`#${containerId} svg`);
+  if (!svg) { setStatus('没有可导出的图表'); return; }
+  const svgData = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  setStatus(`已导出 ${filename}`);
+}
+
+function exportPng(containerId, filename) {
+  const svg = document.querySelector(`#${containerId} svg`);
+  if (!svg) { setStatus('没有可导出的图表'); return; }
+
+  // Remove invert filter for export
+  const origFilter = svg.style.filter;
+  svg.style.filter = 'none';
+
+  const svgData = new XMLSerializer().serializeToString(svg);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+
+  img.onload = () => {
+    canvas.width = img.naturalWidth * 2;
+    canvas.height = img.naturalHeight * 2;
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, img.naturalWidth, img.naturalHeight);
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      svg.style.filter = origFilter;
+      setStatus(`已导出 ${filename}`);
+    }, 'image/png');
+  };
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+}
+
+// CFG export
+document.getElementById('cfg-export-svg')?.addEventListener('click', () => exportSvg('cfg-container', 'cfg-pre-optimization.svg'));
+document.getElementById('cfg-export-png')?.addEventListener('click', () => exportPng('cfg-container', 'cfg-pre-optimization.png'));
+
+// DAG export
+document.getElementById('dag-export-svg')?.addEventListener('click', () => exportSvg('dag-container', 'dag.svg'));
+document.getElementById('dag-export-png')?.addEventListener('click', () => exportPng('dag-container', 'dag.png'));
+
+// CFG post export
+document.getElementById('cfg-post-export-svg')?.addEventListener('click', () => exportSvg('cfg-post-container', 'cfg-post-optimization.svg'));
+document.getElementById('cfg-post-export-png')?.addEventListener('click', () => exportPng('cfg-post-container', 'cfg-post-optimization.png'));
+
 function showTrace(output) {
   traceSteps = [];
   let current = null;
@@ -682,10 +737,20 @@ document.getElementById('trace-last').addEventListener('click', () => gotoTrace(
 async function runAnalysis(cmd) {
   setStatus(`正在分析 (${cmd})...`);
   try {
-    const fn = { tokens: 'compile_tokens', ir: 'compile_ir', quads: 'compile_quads', cfg: 'compile_cfg', trace: 'compile_trace', json: 'compile_json' }[cmd];
+    const fn = {
+      tokens: 'compile_tokens', ir: 'compile_ir', quads: 'compile_quads',
+      blocks: 'compile_blocks', cfg: 'compile_cfg',
+      'blocks-post': 'compile_blocks_post', 'cfg-post': 'compile_cfg_post',
+      dag: 'compile_dag', trace: 'compile_trace', json: 'compile_json'
+    }[cmd];
     const r = await invoke(fn, { source: editor.value });
     if (!r.success) { setProblems(r.stderr.split('\n').filter(l => l.trim())); setStatus('错误'); return; }
-    ({ tokens: showTokens, ir: showIR, quads: showQuads, cfg: showCFG, trace: showTrace, json: showAST })[cmd](r.stdout);
+    ({
+      tokens: showTokens, ir: showIR, quads: showQuads,
+      blocks: showBlocksPre, cfg: showCFG,
+      'blocks-post': showBlocksPost, 'cfg-post': showCFGPost,
+      dag: showDAG, trace: showTrace, json: showAST
+    })[cmd](r.stdout);
     setStatus(`${cmd} complete`);
   } catch (e) { setProblems([String(e)]); setStatus('错误'); }
 }
@@ -703,8 +768,10 @@ document.getElementById('btn-analyze-all').addEventListener('click', async () =>
     if (r.tokens) showTokens(r.tokens);
     if (r.ir) showIR(r.ir);
     if (r.quads) showQuads(r.quads);
+    if (r.blocks_pre) showBlocksPre(r.blocks_pre);
     if (r.cfg) showCFG(r.cfg);
     if (r.dag) showDAG(r.dag);
+    if (r.blocks_post) showBlocksPost(r.blocks_post);
     if (r.cfg_post) showCFGPost(r.cfg_post);
     if (r.bonus) showBonus(r.bonus);
     if (r.trace) showTrace(r.trace);
@@ -726,7 +793,6 @@ async function initIrConverter() {
       sel.appendChild(opt);
     });
     window._irExamples = examples;
-    // Render docs
     document.getElementById('ir-docs-content').innerHTML = `
 <h2>Quadruple → LLVM IR Conversion Rules</h2>
 <h3>1. Variables</h3>
@@ -773,7 +839,6 @@ document.getElementById('btn-convert').addEventListener('click', async () => {
     const r = await invoke('convert_quads_to_ir', { text });
     document.getElementById('llvm-ir-output').textContent = r.ir;
     document.getElementById('steps-output').textContent = r.steps.map(s => `${'='.repeat(50)}\n[${s.title}]\n${s.detail}\n`).join('\n');
-    // Quad table
     const tbody = document.querySelector('#ir-quad-table tbody');
     tbody.innerHTML = r.quads.map(q => `<tr><td>${q.index}</td><td class="syn-kw">${q.op}</td><td>${q.arg1}</td><td>${q.arg2}</td><td>${q.result}</td></tr>`).join('');
   } catch (e) {

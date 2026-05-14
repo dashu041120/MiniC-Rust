@@ -363,6 +363,9 @@ impl Interpreter {
                     }
                     self.current_line.push_str(part);
                 }
+                // Flush current line with newline after each print
+                self.output.push(self.current_line.clone());
+                self.current_line.clear();
                 self.trace.push(TraceStep {
                     pc: self.pc,
                     instruction: inst_str,

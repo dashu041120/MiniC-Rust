@@ -1,6 +1,6 @@
 use crate::ir::{Instruction, IrOp, IrProgram, Value};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A basic block in the IR
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,17 +62,25 @@ impl Cfg {
                     if !current_block.instructions.is_empty() {
                         current_block.successors.push(label.clone());
                         cfg.blocks.insert(current_label.clone(), current_block.clone());
+                        // The new block's predecessor is the previous block
+                        current_label = label;
+                        current_block = BasicBlock::new(current_label.clone());
+                        let prev_label = cfg.blocks.keys().last().cloned().unwrap_or_default();
+                        if !prev_label.is_empty() {
+                            current_block.predecessors.push(prev_label);
+                        }
+                    } else {
+                        current_label = label;
+                        current_block = BasicBlock::new(current_label.clone());
                     }
-                    current_label = label;
-                    current_block = BasicBlock::new(current_label.clone());
-                    current_block.predecessors.push(cfg.blocks.len().to_string());
                 }
                 IrOp::Jump => {
                     let target = inst.arg1.as_ref().unwrap().to_string();
                     current_block.instructions.push(inst.clone());
                     current_block.successors.push(target.clone());
                     cfg.blocks.insert(current_label.clone(), current_block.clone());
-                    current_label = format!("after_jump_{}", cfg.blocks.len());
+                    let fall_label = format!("after_jump_{}", cfg.blocks.len());
+                    current_label = fall_label;
                     current_block = BasicBlock::new(current_label.clone());
                 }
                 IrOp::CJump => {
@@ -82,7 +90,6 @@ impl Cfg {
                     current_block.successors.push(true_target.clone());
                     current_block.successors.push(false_target.clone());
                     cfg.blocks.insert(current_label.clone(), current_block.clone());
-                    // Start a fall-through block for code after the CJump
                     let fall_label = format!("fall_{}", cfg.blocks.len());
                     current_label = fall_label;
                     current_block = BasicBlock::new(current_label.clone());
@@ -90,7 +97,8 @@ impl Cfg {
                 IrOp::Return => {
                     current_block.instructions.push(inst.clone());
                     cfg.blocks.insert(current_label.clone(), current_block.clone());
-                    current_label = format!("after_ret_{}", cfg.blocks.len());
+                    let after_label = format!("after_ret_{}", cfg.blocks.len());
+                    current_label = after_label;
                     current_block = BasicBlock::new(current_label.clone());
                 }
                 _ => {
@@ -126,24 +134,102 @@ impl Cfg {
         cfg
     }
 
+    /// Rename all blocks to b1, b2, b3... format
+    pub fn rename_blocks(&mut self) {
+        // Collect all block names in a deterministic order
+        let mut old_names: Vec<String> = self.blocks.keys().cloned().collect();
+        old_names.sort();
+
+        // Create mapping: old_name -> new_name (b1, b2, ...)
+        let mut name_map: HashMap<String, String> = HashMap::new();
+        for (i, old_name) in old_names.iter().enumerate() {
+            name_map.insert(old_name.clone(), format!("b{}", i + 1));
+        }
+
+        // Create new blocks with renamed labels
+        let mut new_blocks: HashMap<String, BasicBlock> = HashMap::new();
+        for (old_name, block) in &self.blocks {
+            let new_name = name_map.get(old_name).unwrap_or(old_name).clone();
+            let mut new_block = BasicBlock::new(new_name.clone());
+            new_block.instructions = block.instructions.clone();
+            // Update label references in instructions
+            for inst in &mut new_block.instructions {
+                if inst.op == IrOp::Label {
+                    if let Some(Value::Label(ref label)) = inst.arg1 {
+                        if let Some(new_label) = name_map.get(label) {
+                            inst.arg1 = Some(Value::Label(new_label.clone()));
+                        }
+                    }
+                }
+                if inst.op == IrOp::Jump {
+                    if let Some(Value::Label(ref label)) = inst.arg1 {
+                        if let Some(new_label) = name_map.get(label) {
+                            inst.arg1 = Some(Value::Label(new_label.clone()));
+                        }
+                    }
+                }
+                if inst.op == IrOp::CJump {
+                    if let Some(Value::Label(ref label)) = inst.arg2 {
+                        if let Some(new_label) = name_map.get(label) {
+                            inst.arg2 = Some(Value::Label(new_label.clone()));
+                        }
+                    }
+                    if let Some(Value::Label(ref label)) = inst.result {
+                        if let Some(new_label) = name_map.get(label) {
+                            inst.result = Some(Value::Label(new_label.clone()));
+                        }
+                    }
+                }
+            }
+            // Update predecessors and successors
+            new_block.predecessors = block.predecessors.iter()
+                .map(|p| name_map.get(p).unwrap_or(p).clone())
+                .collect();
+            new_block.successors = block.successors.iter()
+                .map(|s| name_map.get(s).unwrap_or(s).clone())
+                .collect();
+            new_blocks.insert(new_name, new_block);
+        }
+
+        self.blocks = new_blocks;
+        if let Some(new_entry) = name_map.get(&self.entry) {
+            self.entry = new_entry.clone();
+        }
+    }
+
     /// Display CFG in DOT format for Graphviz
     pub fn to_dot(&self) -> String {
         let mut dot = String::from("digraph CFG {\n");
-        dot.push_str("  node [shape=box];\n");
+        dot.push_str("  bgcolor=\"#0f172a\";\n");
+        dot.push_str("  fontcolor=\"#e2e8f0\";\n");
+        dot.push_str("  node [shape=box, style=filled, fillcolor=\"#1e293b\", color=\"#475569\", fontcolor=\"#e2e8f0\", fontname=\"JetBrains Mono\"];\n");
+        dot.push_str("  edge [color=\"#64748b\", fontcolor=\"#94a3b8\", fontname=\"JetBrains Mono\"];\n");
 
-        for (name, block) in &self.blocks {
+        // Sort blocks for consistent output
+        let mut blocks: Vec<_> = self.blocks.iter().collect();
+        blocks.sort_by_key(|(name, _)| name.clone());
+
+        for (name, block) in &blocks {
             let label = block
                 .instructions
                 .iter()
-                .map(|i| i.to_string())
+                .enumerate()
+                .map(|(i, inst)| format!("({}) {}", i, inst.to_quadruple()))
                 .collect::<Vec<_>>()
                 .join("\\l");
             dot.push_str(&format!("  \"{}\" [label=\"{}:\\l{}\"];\n", name, name, label));
         }
 
-        for (name, block) in &self.blocks {
-            for succ in &block.successors {
-                dot.push_str(&format!("  \"{}\" -> \"{}\";\n", name, succ));
+        for (name, block) in &blocks {
+            for (i, succ) in block.successors.iter().enumerate() {
+                // Check if this is a CJump edge (first successor = true, second = false)
+                let has_cjump = block.instructions.iter().any(|inst| inst.op == IrOp::CJump);
+                let edge_label = if has_cjump {
+                    if i == 0 { " [label=\"T\"]" } else { " [label=\"F\"]" }
+                } else {
+                    ""
+                };
+                dot.push_str(&format!("  \"{}\" -> \"{}\"{};\n", name, succ, edge_label));
             }
         }
 
@@ -151,11 +237,32 @@ impl Cfg {
         dot
     }
 
+    /// Display basic blocks as text
+    pub fn display_blocks(&self) -> String {
+        let mut out = String::new();
+        let mut blocks: Vec<_> = self.blocks.iter().collect();
+        blocks.sort_by_key(|(name, _)| name.clone());
+
+        for (name, block) in &blocks {
+            out.push_str(&format!("{}:\n", name));
+            for (i, inst) in block.instructions.iter().enumerate() {
+                out.push_str(&format!("  ({}) {}\n", i, inst.to_quadruple()));
+            }
+            if !block.predecessors.is_empty() {
+                out.push_str(&format!("  predecessors: {}\n", block.predecessors.join(", ")));
+            }
+            if !block.successors.is_empty() {
+                out.push_str(&format!("  successors: {}\n", block.successors.join(", ")));
+            }
+            out.push('\n');
+        }
+        out
+    }
+
     /// Find all blocks reachable from any function entry via BFS
     pub fn reachable_blocks(&self) -> HashSet<String> {
         let mut visited = HashSet::new();
-        let mut queue = std::collections::VecDeque::new();
-        // Start BFS from all function entry blocks (called via Call, not Jump)
+        let mut queue = VecDeque::new();
         for label in self.blocks.keys() {
             if label.ends_with("_entry") {
                 visited.insert(label.clone());
@@ -187,7 +294,6 @@ impl Cfg {
         for label in &dead {
             self.blocks.remove(label);
         }
-        // Clean up references to dead blocks in surviving blocks
         for block in self.blocks.values_mut() {
             block.predecessors.retain(|p| !dead.contains(p));
             block.successors.retain(|s| !dead.contains(s));
@@ -201,10 +307,9 @@ impl Cfg {
             return program;
         }
 
-        // Topological order: BFS from entry
         let mut visited = HashSet::new();
         let mut order = Vec::new();
-        let mut queue = std::collections::VecDeque::new();
+        let mut queue = VecDeque::new();
         queue.push_back(self.entry.clone());
         visited.insert(self.entry.clone());
         while let Some(label) = queue.pop_front() {
@@ -221,7 +326,6 @@ impl Cfg {
 
         for label in &order {
             if let Some(block) = self.blocks.get(label) {
-                // Emit Label for non-entry blocks
                 if label != &self.entry {
                     program.instructions.push(Instruction::new(
                         IrOp::Label,
@@ -252,18 +356,10 @@ pub fn constant_fold(program: &mut IrProgram) {
                     IrOp::Sub => Some(a - b),
                     IrOp::Mul => Some(a * b),
                     IrOp::Div => {
-                        if *b != 0 {
-                            Some(a / b)
-                        } else {
-                            None
-                        }
+                        if *b != 0 { Some(a / b) } else { None }
                     }
                     IrOp::Mod => {
-                        if *b != 0 {
-                            Some(a % b)
-                        } else {
-                            None
-                        }
+                        if *b != 0 { Some(a % b) } else { None }
                     }
                     _ => None,
                 };
@@ -282,7 +378,6 @@ pub fn constant_fold(program: &mut IrProgram) {
 pub fn algebraic_simplify(program: &mut IrProgram) {
     for inst in &mut program.instructions {
         match &inst.op {
-            // x + 0 = x
             IrOp::Add => {
                 if inst.arg2 == Some(Value::IntConst(0)) {
                     inst.op = IrOp::Assign;
@@ -292,7 +387,6 @@ pub fn algebraic_simplify(program: &mut IrProgram) {
                     inst.arg1 = inst.arg2.take();
                 }
             }
-            // x * 1 = x
             IrOp::Mul => {
                 if inst.arg2 == Some(Value::IntConst(1)) {
                     inst.op = IrOp::Assign;
@@ -301,21 +395,18 @@ pub fn algebraic_simplify(program: &mut IrProgram) {
                     inst.op = IrOp::Assign;
                     inst.arg1 = inst.arg2.take();
                 }
-                // x * 0 = 0
                 if inst.arg2 == Some(Value::IntConst(0)) || inst.arg1 == Some(Value::IntConst(0)) {
                     inst.op = IrOp::Assign;
                     inst.arg1 = Some(Value::IntConst(0));
                     inst.arg2 = None;
                 }
             }
-            // x - 0 = x
             IrOp::Sub => {
                 if inst.arg2 == Some(Value::IntConst(0)) {
                     inst.op = IrOp::Assign;
                     inst.arg2 = None;
                 }
             }
-            // x / 1 = x
             IrOp::Div => {
                 if inst.arg2 == Some(Value::IntConst(1)) {
                     inst.op = IrOp::Assign;
@@ -328,7 +419,6 @@ pub fn algebraic_simplify(program: &mut IrProgram) {
 }
 
 /// Constant folding for comparison operations
-/// When both operands are IntConst, compute the result directly
 pub fn constant_fold_cmp(program: &mut IrProgram) {
     for inst in &mut program.instructions {
         if let (Some(Value::IntConst(a)), Some(Value::IntConst(b))) = (&inst.arg1, &inst.arg2) {
@@ -352,11 +442,9 @@ pub fn constant_fold_cmp(program: &mut IrProgram) {
 
 /// Propagate single-assignment constants to their uses
 pub fn propagate_constants(program: &mut IrProgram) {
-    // Use string key for HashMap since Value doesn't implement Hash/Eq
     let mut const_map: HashMap<String, i64> = HashMap::new();
     let mut assign_count: HashMap<String, usize> = HashMap::new();
 
-    // Count assignments per destination (only Assign, not Param)
     for inst in &program.instructions {
         if inst.op == IrOp::Assign {
             if let Some(dst) = &inst.result {
@@ -365,13 +453,11 @@ pub fn propagate_constants(program: &mut IrProgram) {
         }
     }
 
-    // Collect names that are used as Param targets (function parameters)
     let param_names: HashSet<String> = program.instructions.iter()
         .filter(|i| i.op == IrOp::Param)
         .filter_map(|i| i.arg1.as_ref().map(|v| v.to_string()))
         .collect();
 
-    // Collect constant assignments with exactly one assignment, excluding params
     for inst in &program.instructions {
         if inst.op == IrOp::Assign {
             if let (Some(Value::IntConst(n)), Some(dst)) = (&inst.arg1, &inst.result) {
@@ -385,7 +471,6 @@ pub fn propagate_constants(program: &mut IrProgram) {
         }
     }
 
-    // Helper to substitute a value
     fn substitute(val: &Value, map: &HashMap<String, i64>) -> Option<Value> {
         match val {
             Value::Var(_) | Value::Temp(_) => {
@@ -395,7 +480,6 @@ pub fn propagate_constants(program: &mut IrProgram) {
         }
     }
 
-    // Substitute constant values in arg1 and arg2 of all instructions
     for inst in &mut program.instructions {
         if let Some(arg1) = &inst.arg1 {
             if let Some(new_val) = substitute(arg1, &const_map) {
@@ -418,13 +502,11 @@ pub fn branch_fold(program: &mut IrProgram) {
                 let true_label = inst.arg2.clone().unwrap();
                 let false_label = inst.result.clone().unwrap();
                 if *cond != 0 {
-                    // condition is always true -> jump to true branch
                     inst.op = IrOp::Jump;
                     inst.arg1 = Some(true_label);
                     inst.arg2 = None;
                     inst.result = None;
                 } else {
-                    // condition is always false -> jump to false branch
                     inst.op = IrOp::Jump;
                     inst.arg1 = Some(false_label);
                     inst.arg2 = None;
