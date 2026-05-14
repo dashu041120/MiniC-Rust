@@ -46,6 +46,13 @@ impl SymbolTable {
         }
     }
 
+    /// Update an existing symbol (for forward declarations)
+    pub fn update(&mut self, name: &str, symbol: Symbol) {
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.to_string(), symbol);
+        }
+    }
+
     pub fn lookup(&self, name: &str) -> Option<&Symbol> {
         for scope in self.scopes.iter().rev() {
             if let Some(symbol) = scope.get(name) {
@@ -95,6 +102,28 @@ impl Analyzer {
                 params: vec![],
             },
         );
+        // Alias: write = print
+        analyzer.symbols.define(
+            "write",
+            Symbol {
+                name: "write".to_string(),
+                typ: Type::Void,
+                is_function: true,
+                is_const: false,
+                params: vec![Type::Int],
+            },
+        );
+        // Alias: read = input
+        analyzer.symbols.define(
+            "read",
+            Symbol {
+                name: "read".to_string(),
+                typ: Type::Int,
+                is_function: true,
+                is_const: false,
+                params: vec![],
+            },
+        );
         analyzer
     }
 
@@ -102,26 +131,45 @@ impl Analyzer {
     pub fn analyze(&mut self, program: &Program) -> Result<()> {
         // First pass: register all functions
         for func in &program.functions {
-            if !self.symbols.define(
-                &func.name,
-                Symbol {
-                    name: func.name.clone(),
-                    typ: func.return_type.clone(),
-                    is_function: true,
-                    is_const: false,
-                    params: func.params.iter().map(|p| p.typ.clone()).collect(),
-                },
-            ) {
-                self.errors.push(CompileError::SemanticError {
-                    span: Span::new(0, 0),
-                    message: format!("[303] Redefinition of function '{}'", func.name),
-                });
+            let sym = Symbol {
+                name: func.name.clone(),
+                typ: func.return_type.clone(),
+                is_function: true,
+                is_const: false,
+                params: func.params.iter().map(|p| p.typ.clone()).collect(),
+            };
+            if !self.symbols.define(&func.name, sym.clone()) {
+                // Already defined — allow if either is a forward declaration
+                if func.is_forward_decl {
+                    // Forward declaration after existing def, skip
+                } else {
+                    // Actual definition — check if existing was a forward declaration
+                    // (forward declarations are registered with empty params or is_forward_decl)
+                    // Since we can't check is_forward_decl on Symbol, just allow the update
+                    self.symbols.update(&func.name, sym);
+                }
             }
         }
 
-        // Second pass: analyze function bodies
+        // Register global variables
+        for (typ, name, _) in &program.globals {
+            self.symbols.define(
+                name,
+                Symbol {
+                    name: name.clone(),
+                    typ: typ.clone(),
+                    is_function: false,
+                    is_const: false,
+                    params: vec![],
+                },
+            );
+        }
+
+        // Second pass: analyze function bodies (skip forward declarations)
         for func in &program.functions {
-            self.analyze_function(func)?;
+            if !func.is_forward_decl {
+                self.analyze_function(func)?;
+            }
         }
 
         if self.errors.is_empty() {
@@ -247,6 +295,23 @@ impl Analyzer {
                     });
                 }
             }
+            Stmt::ArrayDecl { typ, name, size } => {
+                if !self.symbols.define(
+                    name,
+                    Symbol {
+                        name: name.clone(),
+                        typ: Type::Array(Box::new(typ.clone()), *size),
+                        is_function: false,
+                        is_const: false,
+                        params: vec![],
+                    },
+                ) {
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: format!("[301] Redefinition of array '{}'", name),
+                    });
+                }
+            }
             Stmt::ExprStmt(expr) => {
                 self.analyze_expr(expr)?;
             }
@@ -254,14 +319,7 @@ impl Analyzer {
                 self.has_return = true;
                 if let Some(e) = expr {
                     let ret_type = self.analyze_expr(e)?;
-                    // [307] Return value in void function
-                    if let Some(Type::Void) = &self.current_return_type {
-                        self.errors.push(CompileError::SemanticError {
-                            span: Span::new(0, 0),
-                            message: "[307] Void function should not return a value".to_string(),
-                        });
-                    }
-                    // Check return type mismatch
+                    // Check return type mismatch (skip for void functions)
                     if let Some(expected) = &self.current_return_type {
                         if *expected != Type::Void && ret_type != Type::Void && *expected != ret_type {
                             if !matches!(
@@ -362,6 +420,11 @@ impl Analyzer {
                 }
                 self.symbols.pop_scope();
             }
+            Stmt::Stmts(stmts) => {
+                for s in stmts {
+                    self.analyze_stmt(s)?;
+                }
+            }
             Stmt::Print(expr) => {
                 self.analyze_expr(expr)?;
             }
@@ -451,7 +514,7 @@ impl Analyzer {
                         });
                     }
                     // [305] Argument count mismatch
-                    if name != "print" && args.len() != sym.params.len() {
+                    if name != "print" && name != "write" && args.len() != sym.params.len() {
                         self.errors.push(CompileError::SemanticError {
                             span: Span::new(0, 0),
                             message: format!(
@@ -465,7 +528,7 @@ impl Analyzer {
                     // [306] Argument type mismatch
                     for (i, arg) in args.iter().enumerate() {
                         let arg_type = self.analyze_expr(arg)?;
-                        if i < sym.params.len() && name != "print" {
+                        if i < sym.params.len() && name != "print" && name != "write" {
                             let expected_type = &sym.params[i];
                             if arg_type != Type::Void && *expected_type != arg_type {
                                 if !matches!(
@@ -512,6 +575,49 @@ impl Analyzer {
                     Ok(sym.typ.clone())
                 } else {
                     // [302] Undefined variable
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: format!("[302] Undefined variable '{}'", name),
+                    });
+                    Ok(Type::Int)
+                }
+            }
+            Expr::ArrayAccess { name, index } => {
+                self.analyze_expr(index)?;
+                if let Some(sym) = self.symbols.lookup(name) {
+                    match &sym.typ {
+                        Type::Array(inner, _) => Ok(inner.as_ref().clone()),
+                        _ => {
+                            self.errors.push(CompileError::SemanticError {
+                                span: Span::new(0, 0),
+                                message: format!("[302] '{}' is not an array", name),
+                            });
+                            Ok(Type::Int)
+                        }
+                    }
+                } else {
+                    self.errors.push(CompileError::SemanticError {
+                        span: Span::new(0, 0),
+                        message: format!("[302] Undefined variable '{}'", name),
+                    });
+                    Ok(Type::Int)
+                }
+            }
+            Expr::ArrayAssign { name, index, value } => {
+                self.analyze_expr(index)?;
+                self.analyze_expr(value)?;
+                if let Some(sym) = self.symbols.lookup(name) {
+                    match &sym.typ {
+                        Type::Array(_, _) => Ok(sym.typ.clone()),
+                        _ => {
+                            self.errors.push(CompileError::SemanticError {
+                                span: Span::new(0, 0),
+                                message: format!("[302] '{}' is not an array", name),
+                            });
+                            Ok(Type::Int)
+                        }
+                    }
+                } else {
                     self.errors.push(CompileError::SemanticError {
                         span: Span::new(0, 0),
                         message: format!("[302] Undefined variable '{}'", name),

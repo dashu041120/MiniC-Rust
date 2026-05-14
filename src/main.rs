@@ -27,6 +27,8 @@ fn main() {
         eprintln!("  bonus <file>      - Run bonus analysis (Liveness, Loops)");
         eprintln!("  trace <file>      - Run with execution trace");
         eprintln!("  json <file>       - Export IR as JSON");
+        eprintln!("  llvm <file>       - Generate LLVM IR");
+        eprintln!("  llvm-run <file>   - Compile LLVM IR and run");
         process::exit(1);
     }
 
@@ -49,6 +51,8 @@ fn main() {
         "bonus" => cmd_bonus(filename),
         "trace" => cmd_trace(filename),
         "json" => cmd_json(filename),
+        "llvm" => cmd_llvm(filename),
+        "llvm-run" => cmd_llvm_run(filename),
         _ => {
             eprintln!("Unknown command: {}", command);
             process::exit(1);
@@ -160,7 +164,12 @@ fn cmd_cfg_post(filename: &str) {
         Ok(mut ir) => {
             ir::optimize::constant_fold(&mut ir);
             ir::optimize::algebraic_simplify(&mut ir);
-            let cfg = ir::optimize::Cfg::from_ir(&ir);
+            ir::optimize::constant_fold_cmp(&mut ir);
+            ir::optimize::propagate_constants(&mut ir);
+            ir::optimize::branch_fold(&mut ir);
+            // Rebuild CFG from optimized IR (branch_fold changes CJump->Jump)
+            let mut cfg = ir::optimize::Cfg::from_ir(&ir);
+            cfg.eliminate_dead_blocks();
             println!("{}", cfg.to_dot());
         }
         Err(e) => {
@@ -180,6 +189,9 @@ fn cmd_dag(filename: &str) {
         Ok(mut ir) => {
             ir::optimize::constant_fold(&mut ir);
             ir::optimize::algebraic_simplify(&mut ir);
+            ir::optimize::constant_fold_cmp(&mut ir);
+            ir::optimize::propagate_constants(&mut ir);
+            ir::optimize::branch_fold(&mut ir);
             let cfg = ir::optimize::Cfg::from_ir(&ir);
             println!("{}", ir::dag::generate_dags_dot(&cfg));
         }
@@ -200,6 +212,9 @@ fn cmd_bonus(filename: &str) {
         Ok(mut ir) => {
             ir::optimize::constant_fold(&mut ir);
             ir::optimize::algebraic_simplify(&mut ir);
+            ir::optimize::constant_fold_cmp(&mut ir);
+            ir::optimize::propagate_constants(&mut ir);
+            ir::optimize::branch_fold(&mut ir);
             let cfg = ir::optimize::Cfg::from_ir(&ir);
             println!("{}", ir::dag::generate_bonus_report(&cfg));
         }
@@ -268,6 +283,94 @@ fn cmd_json(filename: &str) {
     }
 }
 
+fn cmd_llvm(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(ir_program) => {
+            let mut gen = ir::llvm::LlvmGenerator::new();
+            let llvm_ir = gen.generate(&ir_program);
+            println!("{}", llvm_ir);
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
+fn cmd_llvm_run(filename: &str) {
+    let source = fs::read_to_string(filename).unwrap_or_else(|e| {
+        eprintln!("Error reading file: {}", e);
+        process::exit(1);
+    });
+
+    match compile_to_ir(&source) {
+        Ok(ir_program) => {
+            let mut gen = ir::llvm::LlvmGenerator::new();
+            let llvm_ir = gen.generate(&ir_program);
+
+            // Write LLVM IR to temp file
+            let ll_path = "/tmp/minic_out.ll";
+            let out_path = "/tmp/minic_out";
+            fs::write(ll_path, &llvm_ir).unwrap_or_else(|e| {
+                eprintln!("Error writing LLVM IR: {}", e);
+                process::exit(1);
+            });
+
+            // Compile with clang
+            let compile_result = process::Command::new("clang")
+                .args([ll_path, "-o", out_path, "-Wno-override-module"])
+                .output();
+            match compile_result {
+                Ok(output) => {
+                    if !output.status.success() {
+                        eprintln!("clang compilation failed:");
+                        eprintln!("{}", String::from_utf8_lossy(&output.stderr));
+                        // Also print the LLVM IR for debugging
+                        eprintln!("\nGenerated LLVM IR:\n{}", llvm_ir);
+                        process::exit(1);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error running clang: {}", e);
+                    process::exit(1);
+                }
+            }
+
+            // Run the compiled program (inherit stdin so scanf can read)
+            let run_result = process::Command::new(out_path)
+                .stdin(process::Stdio::inherit())
+                .stdout(process::Stdio::piped())
+                .stderr(process::Stdio::piped())
+                .output();
+            match run_result {
+                Ok(output) => {
+                    let stdout = String::from_utf8_lossy(&output.stdout);
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    if !stdout.is_empty() {
+                        print!("{}", stdout);
+                    }
+                    if !stderr.is_empty() {
+                        eprint!("{}", stderr);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error running compiled program: {}", e);
+                    process::exit(1);
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            process::exit(1);
+        }
+    }
+}
+
 fn compile_and_run(source: &str) -> error::Result<Vec<String>> {
     let mut lexer_inst = lexer::Lexer::new(source);
     let tokens = lexer_inst.tokenize()?;
@@ -279,6 +382,9 @@ fn compile_and_run(source: &str) -> error::Result<Vec<String>> {
     let mut ir_program = gen.generate(&program)?;
     ir::optimize::constant_fold(&mut ir_program);
     ir::optimize::algebraic_simplify(&mut ir_program);
+    ir::optimize::constant_fold_cmp(&mut ir_program);
+    ir::optimize::propagate_constants(&mut ir_program);
+    ir::optimize::branch_fold(&mut ir_program);
     let mut interp = interpreter::Interpreter::new(ir_program);
     interp.run()
 }

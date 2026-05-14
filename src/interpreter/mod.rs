@@ -50,6 +50,7 @@ pub struct Interpreter {
     call_stack: Vec<Frame>,
     trace: Vec<TraceStep>,
     output: Vec<String>,
+    current_line: String,
     params: Vec<RuntimeValue>,
     func_table: HashMap<String, usize>,
     in_function: bool,
@@ -74,6 +75,7 @@ impl Interpreter {
             call_stack: Vec::new(),
             trace: Vec::new(),
             output: Vec::new(),
+            current_line: String::new(),
             params: Vec::new(),
             func_table,
             in_function: false,
@@ -130,6 +132,7 @@ impl Interpreter {
         self.variables.clear();
         self.temps.clear();
         self.output.clear();
+        self.current_line.clear();
         self.trace.clear();
         self.params.clear();
 
@@ -145,6 +148,12 @@ impl Interpreter {
             steps += 1;
         }
 
+        // Flush remaining line
+        if !self.current_line.is_empty() {
+            self.output.push(self.current_line.clone());
+            self.current_line.clear();
+        }
+
         Ok(self.output.clone())
     }
 
@@ -154,6 +163,7 @@ impl Interpreter {
         self.variables.clear();
         self.temps.clear();
         self.output.clear();
+        self.current_line.clear();
         self.trace.clear();
         self.params.clear();
 
@@ -251,6 +261,36 @@ impl Interpreter {
                 self.set_value(result, val);
                 self.pc += 1;
             }
+            IrOp::Load => {
+                // Load array element: result = arg1[arg2]
+                let arr_name = inst.arg1.as_ref().unwrap().to_string();
+                let idx = self.get_value(inst.arg2.as_ref().unwrap());
+                let i = match idx {
+                    RuntimeValue::Int(n) => n,
+                    _ => return Err(CompileError::RuntimeError {
+                        message: "Array index must be integer".to_string(),
+                    }),
+                };
+                let key = format!("{}[{}]", arr_name, i);
+                let val = self.get_value(&Value::Var(key));
+                self.set_value(inst.result.as_ref().unwrap(), val);
+                self.pc += 1;
+            }
+            IrOp::Store => {
+                // Store to array element: arg1 -> result[arg2]
+                let val = self.get_value(inst.arg1.as_ref().unwrap());
+                let idx = self.get_value(inst.arg2.as_ref().unwrap());
+                let arr_name = inst.result.as_ref().unwrap().to_string();
+                let i = match idx {
+                    RuntimeValue::Int(n) => n,
+                    _ => return Err(CompileError::RuntimeError {
+                        message: "Array index must be integer".to_string(),
+                    }),
+                };
+                let key = format!("{}[{}]", arr_name, i);
+                self.set_value(&Value::Var(key), val);
+                self.pc += 1;
+            }
             IrOp::Add | IrOp::Sub | IrOp::Mul | IrOp::Div | IrOp::Mod => {
                 let a = self.get_value(inst.arg1.as_ref().unwrap());
                 let b = self.get_value(inst.arg2.as_ref().unwrap());
@@ -315,7 +355,14 @@ impl Interpreter {
             IrOp::Print => {
                 let val = self.get_value(inst.arg1.as_ref().unwrap());
                 let output = format!("{}", val);
-                self.output.push(output.clone());
+                // Handle newlines: split on \n and build lines
+                for (i, part) in output.split('\n').enumerate() {
+                    if i > 0 {
+                        self.output.push(self.current_line.clone());
+                        self.current_line.clear();
+                    }
+                    self.current_line.push_str(part);
+                }
                 self.trace.push(TraceStep {
                     pc: self.pc,
                     instruction: inst_str,
@@ -380,13 +427,28 @@ impl Interpreter {
                 }
                 args.reverse(); // Params are in order before the Call
 
-                if func_name == "print" {
+                if func_name == "print" || func_name == "write" {
                     if let Some(val) = args.first() {
                         let output = format!("{}", val);
-                        self.output.push(output);
+                        for (i, part) in output.split('\n').enumerate() {
+                            if i > 0 {
+                                self.output.push(self.current_line.clone());
+                                self.current_line.clear();
+                            }
+                            self.current_line.push_str(part);
+                        }
                     }
                     if let Some(target) = result_target {
                         self.set_value(&target, RuntimeValue::Void);
+                    }
+                    self.pc += 1;
+                } else if func_name == "input" || func_name == "read" {
+                    let mut input = String::new();
+                    if std::io::stdin().read_line(&mut input).is_ok() {
+                        let val = input.trim().parse::<i64>().unwrap_or(0);
+                        if let Some(target) = result_target {
+                            self.set_value(&target, RuntimeValue::Int(val));
+                        }
                     }
                     self.pc += 1;
                 } else if let Some(&func_pc) = self.func_table.get(&func_name) {

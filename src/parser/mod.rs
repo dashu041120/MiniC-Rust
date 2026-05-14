@@ -66,7 +66,47 @@ impl Parser {
         let mut program = Program::new();
 
         while *self.peek() != TokenKind::Eof {
-            program.functions.push(self.parse_function()?);
+            // Try to detect global variable declarations
+            if matches!(self.peek(), TokenKind::Int | TokenKind::Float | TokenKind::Char) {
+                let save_pos = self.pos;
+                let typ = self.parse_type()?;
+                if let TokenKind::Ident(name) = self.peek().clone() {
+                    self.advance();
+                    if *self.peek() == TokenKind::LParen {
+                        // It's a function definition — rewind and parse normally
+                        self.pos = save_pos;
+                        program.functions.push(self.parse_function()?);
+                    } else if *self.peek() == TokenKind::LBracket {
+                        // Global array declaration: int a[50];
+                        self.advance();
+                        let size = match self.peek().clone() {
+                            TokenKind::IntLit(n) => { self.advance(); n as usize }
+                            other => return Err(CompileError::ParseError {
+                                span: self.span(),
+                                message: format!("Expected array size, found '{}'", other),
+                            }),
+                        };
+                        self.expect(&TokenKind::RBracket)?;
+                        self.expect(&TokenKind::Semicolon)?;
+                        program.globals.push((Type::Array(Box::new(typ), size), name, None));
+                    } else {
+                        // Global variable declaration: int x; or int x = 1;
+                        let init = if *self.peek() == TokenKind::Assign {
+                            self.advance();
+                            Some(self.parse_expr()?)
+                        } else {
+                            None
+                        };
+                        self.expect(&TokenKind::Semicolon)?;
+                        program.globals.push((typ, name, init));
+                    }
+                } else {
+                    self.pos = save_pos;
+                    program.functions.push(self.parse_function()?);
+                }
+            } else {
+                program.functions.push(self.parse_function()?);
+            }
         }
 
         Ok(program)
@@ -98,7 +138,12 @@ impl Parser {
     }
 
     fn parse_function(&mut self) -> Result<FuncDef> {
-        let return_type = self.parse_type()?;
+        // Handle optional return type (default to void)
+        let return_type = if matches!(self.peek(), TokenKind::Int | TokenKind::Float | TokenKind::Void | TokenKind::Char) {
+            self.parse_type()?
+        } else {
+            Type::Void
+        };
         let name = self.expect_ident()?;
         self.expect(&TokenKind::LParen)?;
 
@@ -111,6 +156,19 @@ impl Parser {
             }
         }
         self.expect(&TokenKind::RParen)?;
+
+        // Handle forward declarations (no body)
+        if *self.peek() == TokenKind::Semicolon {
+            self.advance();
+            return Ok(FuncDef {
+                return_type,
+                name,
+                params,
+                body: Vec::new(),
+                is_forward_decl: true,
+            });
+        }
+
         self.expect(&TokenKind::LBrace)?;
 
         let mut body = Vec::new();
@@ -124,13 +182,25 @@ impl Parser {
             name,
             params,
             body,
+            is_forward_decl: false,
         })
     }
 
     fn parse_param(&mut self) -> Result<Param> {
         let typ = self.parse_type()?;
-        let name = self.expect_ident()?;
+        // Handle unnamed parameters: int, int -> int _p0, int _p1
+        let name = if matches!(self.peek(), TokenKind::Comma | TokenKind::RParen) {
+            format!("_p{}", self.param_counter())
+        } else {
+            self.expect_ident()?
+        };
         Ok(Param { typ, name })
+    }
+
+    fn param_counter(&mut self) -> usize {
+        // Use a static counter for unnamed params
+        static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     }
 
     fn parse_stmt(&mut self) -> Result<Stmt> {
@@ -139,14 +209,46 @@ impl Parser {
             TokenKind::Int | TokenKind::Float | TokenKind::Void | TokenKind::Char => {
                 let typ = self.parse_type()?;
                 let name = self.expect_ident()?;
+                // Array declaration: int a[50];
+                if *self.peek() == TokenKind::LBracket {
+                    self.advance();
+                    let size = match self.peek().clone() {
+                        TokenKind::IntLit(n) => { self.advance(); n as usize }
+                        other => return Err(CompileError::ParseError {
+                            span: self.span(),
+                            message: format!("Expected array size, found '{}'", other),
+                        }),
+                    };
+                    self.expect(&TokenKind::RBracket)?;
+                    self.expect(&TokenKind::Semicolon)?;
+                    return Ok(Stmt::ArrayDecl { typ, name, size });
+                }
                 let init = if *self.peek() == TokenKind::Assign {
                     self.advance();
                     Some(self.parse_expr()?)
                 } else {
                     None
                 };
-                self.expect(&TokenKind::Semicolon)?;
-                Ok(Stmt::VarDecl { typ, name, init })
+                // Handle multi-var: int x, y, z;
+                if *self.peek() == TokenKind::Comma {
+                    let mut stmts = vec![Stmt::VarDecl { typ: typ.clone(), name, init }];
+                    while *self.peek() == TokenKind::Comma {
+                        self.advance();
+                        let name2 = self.expect_ident()?;
+                        let init2 = if *self.peek() == TokenKind::Assign {
+                            self.advance();
+                            Some(self.parse_expr()?)
+                        } else {
+                            None
+                        };
+                        stmts.push(Stmt::VarDecl { typ: typ.clone(), name: name2, init: init2 });
+                    }
+                    self.expect(&TokenKind::Semicolon)?;
+                    Ok(Stmt::Stmts(stmts))
+                } else {
+                    self.expect(&TokenKind::Semicolon)?;
+                    Ok(Stmt::VarDecl { typ, name, init })
+                }
             }
             TokenKind::If => self.parse_if(),
             TokenKind::While => self.parse_while(),
@@ -183,6 +285,20 @@ impl Parser {
             _ => {
                 let expr = self.parse_expr()?;
                 self.expect(&TokenKind::Semicolon)?;
+                // Transform read(x); into x = read();
+                if let Expr::Call { ref name, ref args } = expr {
+                    if (name == "read" || name == "input") && args.len() == 1 {
+                        if let Expr::Ident(var_name) = &args[0] {
+                            return Ok(Stmt::ExprStmt(Expr::Assign {
+                                name: var_name.clone(),
+                                value: Box::new(Expr::Call {
+                                    name: "read".to_string(),
+                                    args: vec![],
+                                }),
+                            }));
+                        }
+                    }
+                }
                 Ok(Stmt::ExprStmt(expr))
             }
         }
@@ -508,6 +624,26 @@ impl Parser {
                     }
                     self.expect(&TokenKind::RParen)?;
                     Ok(Expr::Call { name, args })
+                } else if *self.peek() == TokenKind::LBracket {
+                    // Array access: a[i] or a[i] = value
+                    self.advance();
+                    let index = self.parse_expr()?;
+                    self.expect(&TokenKind::RBracket)?;
+                    if *self.peek() == TokenKind::Assign {
+                        // Array assignment: a[i] = value
+                        self.advance();
+                        let value = self.parse_expr()?;
+                        Ok(Expr::ArrayAssign {
+                            name,
+                            index: Box::new(index),
+                            value: Box::new(value),
+                        })
+                    } else {
+                        Ok(Expr::ArrayAccess {
+                            name,
+                            index: Box::new(index),
+                        })
+                    }
                 } else if *self.peek() == TokenKind::Assign {
                     // Assignment
                     self.advance();
@@ -525,6 +661,21 @@ impl Parser {
                 let expr = self.parse_expr()?;
                 self.expect(&TokenKind::RParen)?;
                 Ok(expr)
+            }
+            TokenKind::Input => {
+                self.advance();
+                // input() as expression
+                self.expect(&TokenKind::LParen)?;
+                let mut args = Vec::new();
+                if *self.peek() != TokenKind::RParen {
+                    args.push(self.parse_expr()?);
+                    while *self.peek() == TokenKind::Comma {
+                        self.advance();
+                        args.push(self.parse_expr()?);
+                    }
+                }
+                self.expect(&TokenKind::RParen)?;
+                Ok(Expr::Call { name: "input".to_string(), args })
             }
             other => Err(CompileError::ParseError {
                 span: self.span(),

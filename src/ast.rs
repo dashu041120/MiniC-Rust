@@ -9,6 +9,7 @@ pub enum Type {
     Void,
     String,
     Char,
+    Array(Box<Type>, usize),
 }
 
 impl fmt::Display for Type {
@@ -19,6 +20,7 @@ impl fmt::Display for Type {
             Type::Void => write!(f, "void"),
             Type::String => write!(f, "string"),
             Type::Char => write!(f, "char"),
+            Type::Array(inner, size) => write!(f, "{}[{}]", inner, size),
         }
     }
 }
@@ -102,6 +104,15 @@ pub enum Expr {
         name: String,
         value: Box<Expr>,
     },
+    ArrayAccess {
+        name: String,
+        index: Box<Expr>,
+    },
+    ArrayAssign {
+        name: String,
+        index: Box<Expr>,
+        value: Box<Expr>,
+    },
 }
 
 /// Statements
@@ -111,6 +122,11 @@ pub enum Stmt {
         typ: Type,
         name: String,
         init: Option<Expr>,
+    },
+    ArrayDecl {
+        typ: Type,
+        name: String,
+        size: usize,
     },
     ConstDecl {
         typ: Type,
@@ -139,6 +155,7 @@ pub enum Stmt {
         body: Vec<Stmt>,
     },
     Block(Vec<Stmt>),
+    Stmts(Vec<Stmt>),  // Multiple statements without new scope (e.g., int x, y, z;)
     Break,
     Continue,
     Print(Expr),
@@ -155,6 +172,7 @@ pub struct Param {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FuncDef {
     pub return_type: Type,
+    pub is_forward_decl: bool,
     pub name: String,
     pub params: Vec<Param>,
     pub body: Vec<Stmt>,
@@ -164,12 +182,14 @@ pub struct FuncDef {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Program {
     pub functions: Vec<FuncDef>,
+    pub globals: Vec<(Type, String, Option<Expr>)>,
 }
 
 impl Program {
     pub fn new() -> Self {
         Self {
             functions: Vec::new(),
+            globals: Vec::new(),
         }
     }
 }

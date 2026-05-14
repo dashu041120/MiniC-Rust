@@ -43,9 +43,45 @@ impl IrGenerator {
         for func in &program.functions {
             self.gen_function(func)?;
         }
+        // Inject global variable declarations at the start of main
+        if !program.globals.is_empty() {
+            // Find the main function's FuncBegin and inject after it
+            let main_pos = self.instructions.iter().position(|i|
+                i.op == IrOp::FuncBegin &&
+                i.arg1.as_ref().map(|v| v.to_string()) == Some("main".to_string())
+            );
+            if let Some(pos) = main_pos {
+                let mut global_instrs = Vec::new();
+                for (typ, name, init) in &program.globals {
+                    if let Type::Array(_, size) = typ {
+                        // Allocate global array
+                        for i in 0..*size {
+                            global_instrs.push(Instruction::new(
+                                IrOp::Assign,
+                                Some(Value::IntConst(0)),
+                                None,
+                                Some(Value::Var(format!("{}[{}]", name, i))),
+                            ));
+                        }
+                    } else if let Some(init_expr) = init {
+                        let val = self.gen_expr(init_expr)?;
+                        global_instrs.push(Instruction::new(
+                            IrOp::Assign,
+                            Some(val),
+                            None,
+                            Some(Value::Var(name.clone())),
+                        ));
+                    }
+                }
+                // Insert after FuncBegin
+                for (i, instr) in global_instrs.into_iter().enumerate() {
+                    self.instructions.insert(pos + 1 + i, instr);
+                }
+            }
+        }
         Ok(IrProgram {
             instructions: self.instructions.clone(),
-            globals: Vec::new(),
+            globals: program.globals.iter().map(|(_, name, _)| name.clone()).collect(),
         })
     }
 
@@ -106,6 +142,18 @@ impl IrGenerator {
                 ));
                 Ok(None)
             }
+            Stmt::ArrayDecl { typ: _, name, size } => {
+                // Allocate array: initialize all elements to 0
+                for i in 0..*size {
+                    self.emit(Instruction::new(
+                        IrOp::Assign,
+                        Some(Value::IntConst(0)),
+                        None,
+                        Some(Value::Var(format!("{}[{}]", name, i))),
+                    ));
+                }
+                Ok(None)
+            }
             Stmt::ExprStmt(expr) => {
                 self.gen_expr(expr)?;
                 Ok(None)
@@ -125,6 +173,7 @@ impl IrGenerator {
                 else_body,
             } => {
                 let cond_val = self.gen_expr(cond)?;
+                let then_label = self.new_label("then");
                 let else_label = self.new_label("else");
                 let end_label = self.new_label("endif");
 
@@ -132,18 +181,24 @@ impl IrGenerator {
                     self.emit(Instruction::new(
                         IrOp::CJump,
                         Some(cond_val),
-                        Some(Value::Label("fall".to_string())),
+                        Some(Value::Label(then_label.clone())),
                         Some(Value::Label(else_label.clone())),
                     ));
                 } else {
                     self.emit(Instruction::new(
                         IrOp::CJump,
                         Some(cond_val),
-                        Some(Value::Label("fall".to_string())),
+                        Some(Value::Label(then_label.clone())),
                         Some(Value::Label(end_label.clone())),
                     ));
                 }
 
+                self.emit(Instruction::new(
+                    IrOp::Label,
+                    Some(Value::Label(then_label)),
+                    None,
+                    None,
+                ));
                 for s in then_body {
                     self.gen_stmt(s)?;
                 }
@@ -210,7 +265,7 @@ impl IrGenerator {
                     IrOp::CJump,
                     Some(cond_val),
                     Some(Value::Label(loop_label)),
-                    Some(Value::Label("fall".to_string())),
+                    Some(Value::Label(end_label.clone())),
                 ));
 
                 self.emit(Instruction::new(
@@ -255,7 +310,7 @@ impl IrGenerator {
                     IrOp::CJump,
                     Some(cond_val),
                     Some(Value::Label(loop_label)),
-                    Some(Value::Label("fall".to_string())),
+                    Some(Value::Label(end_label.clone())),
                 ));
 
                 self.emit(Instruction::new(
@@ -331,7 +386,7 @@ impl IrGenerator {
                         IrOp::CJump,
                         Some(cond_val),
                         Some(Value::Label(loop_label)),
-                        Some(Value::Label("fall".to_string())),
+                        Some(Value::Label(end_label.clone())),
                     ));
                 } else {
                     self.emit(Instruction::new(
@@ -353,7 +408,7 @@ impl IrGenerator {
                 self.continue_labels.pop();
                 Ok(None)
             }
-            Stmt::Block(stmts) => {
+            Stmt::Block(stmts) | Stmt::Stmts(stmts) => {
                 for s in stmts {
                     self.gen_stmt(s)?;
                 }
@@ -461,6 +516,28 @@ impl IrGenerator {
                     Some(Value::Var(name.clone())),
                 ));
                 Ok(Value::Var(name.clone()))
+            }
+            Expr::ArrayAccess { name, index } => {
+                let idx = self.gen_expr(index)?;
+                let result = self.new_temp();
+                self.emit(Instruction::new(
+                    IrOp::Load,
+                    Some(Value::Var(name.clone())),
+                    Some(idx),
+                    Some(result.clone()),
+                ));
+                Ok(result)
+            }
+            Expr::ArrayAssign { name, index, value } => {
+                let idx = self.gen_expr(index)?;
+                let val = self.gen_expr(value)?;
+                self.emit(Instruction::new(
+                    IrOp::Store,
+                    Some(val.clone()),
+                    Some(idx),
+                    Some(Value::Var(name.clone())),
+                ));
+                Ok(val)
             }
         }
     }
