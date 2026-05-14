@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>编译流程详解 — 从源代码到目标代码</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --heading: #58a6ff;
+    --accent: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --purple: #bc8cff;
+    --cyan: #39d2c0;
+    --dim: #8b949e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 2rem;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  h1 { color: var(--heading); font-size: 2rem; margin-bottom: 0.5rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; }
+  h2 { color: var(--accent); font-size: 1.5rem; margin: 2.5rem 0 1rem; padding-left: 0.5rem; border-left: 4px solid var(--accent); }
+  h3 { color: var(--purple); font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
+  h4 { color: var(--cyan); font-size: 1.05rem; margin: 1rem 0 0.5rem; }
+  p { margin-bottom: 0.8rem; }
+  .subtitle { color: var(--dim); font-size: 1.1rem; margin-bottom: 2rem; }
+  .pipeline {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    font-family: 'Courier New', monospace;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    white-space: pre;
+    color: var(--cyan);
+  }
+  .step-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+  }
+  .step-box h3 { margin-top: 0; }
+  pre {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin: 0.8rem 0;
+  }
+  code {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.9em;
+  }
+  .inline-code {
+    background: rgba(110,118,129,0.2);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.8rem;
+    text-align: left;
+  }
+  th { background: #1c2128; color: var(--heading); }
+  tr:nth-child(even) { background: rgba(22,27,34,0.5); }
+  .highlight { color: var(--warn); font-weight: 600; }
+  .green { color: var(--accent); }
+  .red { color: var(--err); }
+  .blue { color: var(--heading); }
+  .purple { color: var(--purple); }
+  .cyan { color: var(--cyan); }
+  ul, ol { margin: 0.5rem 0 0.8rem 1.5rem; }
+  li { margin-bottom: 0.3rem; }
+  .arrow { color: var(--accent); font-weight: bold; }
+  .note {
+    background: rgba(56,139,253,0.1);
+    border-left: 4px solid var(--heading);
+    padding: 0.8rem 1rem;
+    margin: 1rem 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .warn {
+    background: rgba(210,153,34,0.1);
+    border-left: 4px solid var(--warn);
+    padding: 0.8rem 1rem;
+    margin: 1rem 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .toc {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+  }
+  .toc a { color: var(--heading); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .toc ol { margin-left: 1.2rem; }
+  .toc li { margin-bottom: 0.4rem; }
+  .phase-num {
+    display: inline-block;
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+    width: 1.6em;
+    height: 1.6em;
+    line-height: 1.6em;
+    text-align: center;
+    border-radius: 50%;
+    margin-right: 0.5rem;
+    font-size: 0.85em;
+  }
+</style>
+</head>
+<body>
+
+<h1>编译流程详解</h1>
+<p class="subtitle">从源代码到目标代码 — 以 Mini-C 编译器为例，完整剖析每一步中间过程</p>
+
+<div class="toc">
+<strong>目录</strong>
+<ol>
+  <li><a href="#overview">总览：编译的完整流水线</a></li>
+  <li><a href="#source">源代码 — 起点</a></li>
+  <li><a href="#lex">词法分析（Lexical Analysis）</a></li>
+  <li><a href="#tokens">单词流（Token Stream）</a></li>
+  <li><a href="#parse">语法分析（Syntax Analysis）</a></li>
+  <li><a href="#ast">语法树（Abstract Syntax Tree）</a></li>
+  <li><a href="#semanir">语义分析 & 中间代码生成</a></li>
+  <li><a href="#quads">四元式（Quadruples）</a></li>
+  <li><a href="#opt">代码优化（Code Optimization）</a></li>
+  <li><a href="#optquads">优化后的四元式</a></li>
+  <li><a href="#target">目标代码生成（翻译器）</a></li>
+  <li><a href="#targetcode">目标代码</a></li>
+  <li><a href="#example">完整示例：端到端追踪</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="overview">1. 总览：编译的完整流水线</h2>
+
+<div class="pipeline">源代码 (Source Code)
+    │
+    │  字符序列: 'i','n','t',' ','m','a','i','n','(',')',' ','{',' ','r','e','t','u','r','n',' ','0',';',' ','}'
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 1: 词法分析 (Lexical Analysis / Scanning)</span>          │
+│  输入: 字符流                                             │
+│  输出: 记号流 (Token Stream)                               │
+│  核心: 有限自动机 (DFA)                                    │
+└─────────────────────────────────────────────────────────┘
+    │
+    │  Token 序列: [Keyword:int] [Ident:main] [(] [)] [{] [Keyword:return] [Num:0] [;] [}]
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 2: 语法分析 (Syntax Analysis / Parsing)</span>           │
+│  输入: 记号流                                             │
+│  输出: 抽象语法树 (AST)                                    │
+│  核心: 递归下降 + 运算符优先级爬升                          │
+└─────────────────────────────────────────────────────────┘
+    │
+    │  AST: FuncDef { name: "main", body: [Return(IntLit(0))] }
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 3: 语义分析 (Semantic Analysis)</span>                   │
+│  输入: AST                                                │
+│  输出: 带类型标注的 AST + 符号表                            │
+│  核心: 符号表 + 类型检查                                    │
+└─────────────────────────────────────────────────────────┘
+    │
+    │  标注后 AST + SymbolTable { main: func()→int }
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 4: 中间代码生成 (IR Generation)</span>                   │
+│  输入: 带标注 AST                                         │
+│  输出: 三地址码 / 四元式序列                                │
+│  核心: 翻译方案                                            │
+└─────────────────────────────────────────────────────────┘
+    │
+    │  四元式: (FuncBegin, main, -, -) ... (Return, 0, -, -) (FuncEnd, main, -, -)
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 5: 代码优化 (Code Optimization)</span>                   │
+│  输入: 四元式序列                                          │
+│  输出: 优化后的四元式序列                                   │
+│  核心: 常量折叠、代数化简、CSE、活跃变量分析                  │
+└─────────────────────────────────────────────────────────┘
+    │
+    │  优化后四元式（常量已折叠、冗余已消除）
+    ▼
+┌─────────────────────────────────────────────────────────┐
+│  <span class="green">阶段 6: 目标代码生成 (Target Code Generation)</span>          │
+│  输入: 优化后四元式                                        │
+│  输出: 目标代码 (LLVM IR / x86 / 解释执行)                 │
+│  核心: 指令选择 + 寄存器分配                                │
+└─────────────────────────────────────────────────────────┘
+    │
+    ▼
+目标代码 (Target Code): LLVM IR / x86 汇编 / 直接解释执行</div>
+
+<!-- ============================================================ -->
+<h2 id="source">2. 源代码 — 起点</h2>
+
+<p>编译的起点是一段<strong>纯文本</strong>的源代码。对计算机而言，它就是一个<strong>字符序列</strong>。</p>
+
+<h3>示例源代码</h3>
+<pre><code>int main() {
+    int a = 3 + 4 * 2;
+    print(a);
+    return 0;
+}</code></pre>
+
+<h3>在内存中的表示</h3>
+<p>编译器读入源文件后，得到一个字符数组（字符串）。每个字符都有其 ASCII/Unicode 编码值：</p>
+
+<table>
+<tr><th>位置</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>...</th></tr>
+<tr><td>字符</td><td>i</td><td>n</td><td>t</td><td> </td><td>m</td><td>a</td><td>i</td><td>n</td><td>(</td><td>)</td><td> </td><td>...</td></tr>
+</table>
+
+<p>词法分析器的任务就是把这个<strong>无结构的字符流</strong>转换成<strong>有意义的记号流</strong>。</p>
+
+<!-- ============================================================ -->
+<h2 id="lex">3. 词法分析（Lexical Analysis）</h2>
+
+<p>词法分析器（Lexer / Scanner）是编译器的第一个阶段。它的职责是：</p>
+<ul>
+  <li>从左到右扫描源代码字符流</li>
+  <li>根据<strong>最长匹配原则</strong>，将字符组合成有意义的<strong>词法单元（Token）</strong></li>
+  <li>过滤空白字符和注释</li>
+  <li>报告词法错误</li>
+</ul>
+
+<h3>3.1 核心算法：有限自动机（DFA）</h3>
+
+<p>词法分析器使用<strong>确定有限自动机（DFA）</strong>来识别各类 Token。每种 Token 类型都有对应的 DFA。</p>
+
+<h4>标识符/关键字 识别 DFA</h4>
+<pre><code>输入: "main", "int", "a1", "_count"
+
+          letter / _
+     ┌─────────────────┐
+     │                 │
+     ▼                 │
+┌─────────┐   letter   ┌─────────┐
+│  START  │───/digit──→│  IDENT  │
+│   (S0)  │   /_       │   (S1)  │
+└─────────┘            └─────────┘
+     │                      │
+     │ other                │ other
+     ▼                      ▼
+  [ERROR]               [ACCEPT]
+                         查关键字表:
+                         "int" → Keyword(Int)
+                         "main" → Ident("main")</code></pre>
+
+<h4>整数字面量 识别 DFA</h4>
+<pre><code>输入: "0", "42", "123"
+
+          digit
+     ┌─────────────┐
+     │             │
+     ▼             │
+┌─────────┐ digit  ┌─────────┐
+│  START  │───────→│   INT   │
+│   (S0)  │        │   (S1)  │
+└─────────┘        └─────────┘
+     │                  │
+     │ other            │ other
+     ▼                  ▼
+  [ERROR]           [ACCEPT]</code></pre>
+
+<h4>浮点数字面量 识别 DFA</h4>
+<pre><code>输入: "3.14", "0.5"
+
+                    digit              digit
+     ┌─────────┐─────────→┌─────────┐─────────→┌─────────┐
+     │  START  │          │  INT    │          │  FLOAT  │
+     │   (S0)  │          │   (S1)  │    '.'   │   (S2)  │
+     └─────────┘          └─────────┘─────────→└─────────┘
+                                                    │
+                                                    │ digit
+                                                    ▼
+                                                ┌─────────┐
+                                                │  FLOAT  │
+                                                │   (S3)  │←─┐
+                                                └─────────┘  │
+                                                    │        │
+                                                    │ other  │ digit
+                                                    ▼        │
+                                                [ACCEPT] ────┘</code></pre>
+
+<h3>3.2 词法分析过程</h3>
+
+<p>以 <code class="inline-code">int a = 3 + 4 * 2;</code> 为例，词法分析的详细过程：</p>
+
+<table>
+<tr><th>步骤</th><th>当前字符</th><th>动作</th><th>累积</th><th>生成 Token</th></tr>
+<tr><td>1</td><td>'i'</td><td>进入标识符/关键字 DFA</td><td>"i"</td><td>-</td></tr>
+<tr><td>2</td><td>'n'</td><td>继续匹配</td><td>"in"</td><td>-</td></tr>
+<tr><td>3</td><td>'t'</td><td>继续匹配</td><td>"int"</td><td>-</td></tr>
+<tr><td>4</td><td>' '</td><td>other → 查关键字表</td><td>-</td><td><span class="purple">[Keyword, int]</span></td></tr>
+<tr><td>5</td><td>'a'</td><td>进入标识符 DFA</td><td>"a"</td><td>-</td></tr>
+<tr><td>6</td><td>' '</td><td>other → 非关键字</td><td>-</td><td><span class="cyan">[Ident, "a"]</span></td></tr>
+<tr><td>7</td><td>'='</td><td>单字符运算符</td><td>-</td><td><span class="highlight">[Assign]</span></td></tr>
+<tr><td>8</td><td>'3'</td><td>进入整数 DFA</td><td>"3"</td><td>-</td></tr>
+<tr><td>9</td><td>' '</td><td>other → 接受</td><td>-</td><td><span class="green">[IntLit, 3]</span></td></tr>
+<tr><td>10</td><td>'+'</td><td>单字符运算符</td><td>-</td><td><span class="highlight">[Plus]</span></td></tr>
+<tr><td>11</td><td>'4'</td><td>进入整数 DFA</td><td>"4"</td><td>-</td></tr>
+<tr><td>12</td><td>' '</td><td>other → 接受</td><td>-</td><td><span class="green">[IntLit, 4]</span></td></tr>
+<tr><td>13</td><td>'*'</td><td>单字符运算符</td><td>-</td><td><span class="highlight">[Star]</span></td></tr>
+<tr><td>14</td><td>'2'</td><td>进入整数 DFA</td><td>"2"</td><td>-</td></tr>
+<tr><td>15</td><td>';'</td><td>other → 接受</td><td>-</td><td><span class="green">[IntLit, 2]</span></td></tr>
+<tr><td>16</td><td>';'</td><td>分隔符</td><td>-</td><td><span class="highlight">[Semicolon]</span></td></tr>
+</table>
+
+<h3>3.3 Token 的数据结构</h3>
+
+<pre><code>// Token 的内部表示
+struct Token {
+    kind: TokenKind,  // Token 的类型
+    span: Span,       // 源代码中的位置 (行号, 列号)
+}
+
+enum TokenKind {
+    // 字面量
+    IntLit(i64),        // 整数字面量: 42
+    FloatLit(f64),      // 浮点字面量: 3.14
+    StringLit(String),  // 字符串字面量: "hello"
+    CharLit(char),      // 字符字面量: 'a'
+
+    // 标识符
+    Ident(String),      // 标识符: main, x, fib
+
+    // 关键字 (15个)
+    Int, Float, Char, Void,
+    If, Else, While, For, Do,
+    Return, Break, Continue, Const,
+    Print, Input,
+
+    // 运算符 (16个)
+    Plus, Minus, Star, Slash, Percent,
+    Assign, Eq, Ne, Lt, Gt, Le, Ge,
+    And, Or, Not, Amp,
+
+    // 分隔符 (8个)
+    LParen, RParen, LBrace, RBrace,
+    LBracket, RBracket, Semicolon, Comma,
+
+    Eof,
+}</code></pre>
+
+<h3>3.4 词法错误检测（5种）</h3>
+
+<table>
+<tr><th>错误代码</th><th>错误类型</th><th>触发条件</th><th>示例</th></tr>
+<tr><td>101</td><td>非法字符</td><td>无法被任何 DFA 接受的字符</td><td><code>@</code> <code>#</code> <code>$</code></td></tr>
+<tr><td>102</td><td>未闭合的字符串</td><td>遇到换行仍未找到闭合引号</td><td><code>"hello</code></td></tr>
+<tr><td>103</td><td>未闭合的字符</td><td>字符常量缺少闭合引号</td><td><code>'a</code></td></tr>
+<tr><td>104</td><td>未闭合的块注释</td><td>文件结束仍未找到 <code>*/</code></td><td><code>/* comment</code></td></tr>
+<tr><td>105</td><td>无效的数字格式</td><td>数字格式不符合规则</td><td><code>3.14.15</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="tokens">4. 单词流（Token Stream）</h2>
+
+<p>词法分析器的输出是一个<strong>有序的 Token 序列</strong>，我们称之为<strong>单词流</strong>或<strong>记号流</strong>。</p>
+
+<h3>4.1 Token 序列示例</h3>
+
+<p>源代码：</p>
+<pre><code>int a = 3 + 4 * 2;</code></pre>
+
+<p>词法分析后生成的 Token 流：</p>
+
+<table>
+<tr><th>#</th><th>Token 类型</th><th>值</th><th>位置 (行:列)</th></tr>
+<tr><td>1</td><td><span class="purple">Keyword(Int)</span></td><td>int</td><td>1:1</td></tr>
+<tr><td>2</td><td><span class="cyan">Ident</span></td><td>a</td><td>1:5</td></tr>
+<tr><td>3</td><td><span class="highlight">Assign</span></td><td>=</td><td>1:7</td></tr>
+<tr><td>4</td><td><span class="green">IntLit</span></td><td>3</td><td>1:9</td></tr>
+<tr><td>5</td><td><span class="highlight">Plus</span></td><td>+</td><td>1:11</td></tr>
+<tr><td>6</td><td><span class="green">IntLit</span></td><td>4</td><td>1:13</td></tr>
+<tr><td>7</td><td><span class="highlight">Star</span></td><td>*</td><td>1:15</td></tr>
+<tr><td>8</td><td><span class="green">IntLit</span></td><td>2</td><td>1:17</td></tr>
+<tr><td>9</td><td><span class="highlight">Semicolon</span></td><td>;</td><td>1:18</td></tr>
+<tr><td>10</td><td>Eof</td><td></td><td>1:19</td></tr>
+</table>
+
+<h3>4.2 Token 流的性质</h3>
+
+<ul>
+  <li><strong>有序性</strong>：Token 的顺序与源代码中出现的顺序一致</li>
+  <li><strong>位置信息</strong>：每个 Token 都携带源代码位置（行号、列号），用于错误报告</li>
+  <li><strong>类型区分</strong>：关键字、标识符、字面量、运算符、分隔符五大类</li>
+  <li><strong>过滤</strong>：空白字符和注释已被过滤，不出现在 Token 流中</li>
+</ul>
+
+<div class="note">
+<strong>关键区别</strong>：源代码是字符流（char[]），Token 流是结构化的记号序列。字符 '3' 只是一个字符，而 Token <code>IntLit(3)</code> 是一个携带类型信息和数值的结构体。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="parse">5. 语法分析（Syntax Analysis）</h2>
+
+<p>语法分析器（Parser）的任务是将 Token 流转换成<strong>抽象语法树（AST）</strong>。它检查 Token 序列是否符合语言的语法规则（上下文无关文法）。</p>
+
+<h3>5.1 核心算法</h3>
+
+<h4>递归下降分析法（Recursive Descent）</h4>
+<p>自顶向下的语法分析方法。每个非终结符对应一个解析函数：</p>
+
+<pre><code>// 递归下降的骨架结构
+fn parse_program() → Vec&lt;Function&gt;
+  └→ 循环调用 parse_function()
+
+fn parse_function() → Function
+  ├→ 解析返回类型: parse_type()
+  ├→ 解析函数名: expect(Ident)
+  ├→ 解析参数列表: expect(LParen), parse_params(), expect(RParen)
+  └→ 解析函数体: parse_block()
+
+fn parse_statement() → Statement
+  ├→ if → parse_if()
+  ├→ while → parse_while()
+  ├→ for → parse_for()
+  ├→ return → parse_return()
+  ├→ Ident + Assign → parse_assignment()
+  └→ Expr + Semicolon → parse_expr_statement()
+
+fn parse_expression() → Expr
+  └→ parse_or()</code></pre>
+
+<h4>运算符优先级爬升（Precedence Climbing）</h4>
+<p>处理表达式的优先级和结合性：</p>
+
+<pre><code>fn parse_or()          // 优先级 1: ||
+  └→ parse_and() (|| parse_and())*
+
+fn parse_and()         // 优先级 2: &&
+  └→ parse_equality() (&& parse_equality())*
+
+fn parse_equality()    // 优先级 3: == !=
+  └→ parse_comparison() ((== | !=) parse_comparison())*
+
+fn parse_comparison()  // 优先级 4: < > <= >=
+  └→ parse_additive() ((< | > | <= | >=) parse_additive())*
+
+fn parse_additive()    // 优先级 5: + -
+  └→ parse_multiplicative() ((+ | -) parse_multiplicative())*
+
+fn parse_multiplicative()  // 优先级 6: * / %
+  └→ parse_unary() ((* | / | %) parse_unary())*
+
+fn parse_unary()       // 优先级 7: - !
+  └→ (- | !) parse_unary() | parse_primary()
+
+fn parse_primary()     // 基础项
+  └→ IntLit | FloatLit | StringLit | CharLit
+     | Ident (LParen args? RParen)?  // 函数调用或变量
+     | LParen expr RParen</code></pre>
+
+<h3>5.2 语法分析过程示例</h3>
+
+<p>以 <code class="inline-code">int a = 3 + 4 * 2;</code> 为例：</p>
+
+<pre><code>parse_statement()
+├→ 看到 Keyword(Int) → 这是变量声明
+├→ expect(Keyword(Int)) ✓
+├→ expect(Ident) → "a" ✓
+├→ expect(Assign) ✓
+├→ parse_expression()
+│   └→ parse_or()
+│       └→ parse_and()
+│           └→ parse_equality()
+│               └→ parse_comparison()
+│                   └→ parse_additive()
+│                       ├→ parse_multiplicative()
+│                       │   └→ parse_unary()
+│                       │       └→ parse_primary()
+│                       │           └→ IntLit(3) ✓
+│                       ├→ 看到 Plus (+)
+│                       └→ parse_multiplicative()
+│                           ├→ parse_unary()
+│                           │   └→ parse_primary()
+│                           │       └→ IntLit(4) ✓
+│                           ├→ 看到 Star (*) → 优先级高于 Plus
+│                           └→ parse_unary()
+│                               └→ parse_primary()
+│                                   └→ IntLit(2) ✓
+│                           → 构造 BinOp(Mul, 4, 2)
+│                       → 构造 BinOp(Add, 3, BinOp(Mul, 4, 2))
+├→ expect(Semicolon) ✓
+└→ 构造 VarDecl { name: "a", init: BinOp(Add, 3, BinOp(Mul, 4, 2)) }</code></pre>
+
+<h3>5.3 语法错误检测（9种）</h3>
+
+<table>
+<tr><th>错误代码</th><th>错误类型</th><th>触发条件</th></tr>
+<tr><td>201</td><td>缺少标识符</td><td>预期标识符但遇到其他 Token</td></tr>
+<tr><td>202</td><td>缺少分号</td><td>语句末尾缺少 <code>;</code></td></tr>
+<tr><td>203</td><td>缺少右括号</td><td>表达式或参数列表缺少 <code>)</code></td></tr>
+<tr><td>204</td><td>缺少左花括号</td><td>函数体或代码块缺少 <code>{</code></td></tr>
+<tr><td>205</td><td>缺少右花括号</td><td>函数体或代码块缺少 <code>}</code></td></tr>
+<tr><td>206</td><td>缺少左括号</td><td>条件表达式缺少 <code>(</code></td></tr>
+<tr><td>207</td><td>缺少右括号</td><td>条件表达式缺少 <code>)</code></td></tr>
+<tr><td>208</td><td>缺少 while</td><td>do-while 循环缺少 <code>while</code></td></tr>
+<tr><td>209</td><td>无效的表达式</td><td>遇到无法识别的 Token</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="ast">6. 语法树（Abstract Syntax Tree）</h2>
+
+<p>AST 是源代码的<strong>树形结构表示</strong>，它去掉了语法中的冗余信息（如括号、分号），只保留程序的逻辑结构。</p>
+
+<h3>6.1 AST 节点类型</h3>
+
+<pre><code>// 程序 = 函数列表
+Program { functions: Vec&lt;Function&gt; }
+
+// 函数定义
+Function {
+    return_type: Type,    // int, float, void
+    name: String,         // "main", "fib"
+    params: Vec&lt;Param&gt;,   // 参数列表
+    body: Vec&lt;Statement&gt;, // 函数体
+}
+
+// 语句
+Statement::VarDecl   { name, type, init: Expr }
+Statement::Assign    { target, value: Expr }
+Statement::If        { cond: Expr, then: Vec&lt;Stmt&gt;, else_: Option&lt;Vec&lt;Stmt&gt;&gt; }
+Statement::While     { cond: Expr, body: Vec&lt;Stmt&gt; }
+Statement::DoWhile   { body: Vec&lt;Stmt&gt;, cond: Expr }
+Statement::For       { init, cond, update, body }
+Statement::Return    { value: Option&lt;Expr&gt; }
+Statement::Break
+Statement::Continue
+Statement::ExprStmt  { expr: Expr }
+Statement::Print     { args: Vec&lt;Expr&gt; }
+
+// 表达式
+Expr::IntLit(i64)           // 整数字面量: 42
+Expr::FloatLit(f64)         // 浮点字面量: 3.14
+Expr::StringLit(String)     // 字符串字面量: "hello"
+Expr::CharLit(char)         // 字符字面量: 'a'
+Expr::Ident(String)         // 变量引用: a, x
+Expr::BinOp { op, left, right }  // 二元运算: a + b
+Expr::UnaryOp { op, operand }    // 一元运算: -a, !b
+Expr::Call { func, args }        // 函数调用: fib(n-1)</code></pre>
+
+<h3>6.2 AST 可视化示例</h3>
+
+<p>源代码 <code class="inline-code">int a = 3 + 4 * 2;</code> 的 AST：</p>
+
+<pre><code>VarDecl
+├── name: "a"
+├── type: Int
+└── init: BinOp (Add)
+    ├── left: IntLit(3)
+    └── right: BinOp (Mul)
+        ├── left: IntLit(4)
+        └── right: IntLit(2)</code></pre>
+
+<p>更复杂的示例 — 函数 <code class="inline-code">int fib(int n) { if (n &lt;= 1) return n; return fib(n-1) + fib(n-2); }</code>：</p>
+
+<pre><code>Function
+├── return_type: Int
+├── name: "fib"
+├── params: [Param { name: "n", type: Int }]
+└── body:
+    ├── If
+    │   ├── cond: BinOp (Le)
+    │   │   ├── left: Ident("n")
+    │   │   └── right: IntLit(1)
+    │   ├── then: [Return(Ident("n"))]
+    │   └── else: null
+    └── Return
+        └── value: BinOp (Add)
+            ├── left: Call
+            │   ├── func: "fib"
+            │   └── args: [BinOp(Sub, Ident("n"), IntLit(1))]
+            └── right: Call
+                ├── func: "fib"
+                └── args: [BinOp(Sub, Ident("n"), IntLit(2))]</code></pre>
+
+<h3>6.3 AST 与语法树的区别</h3>
+
+<div class="note">
+<strong>具体语法树（CST）</strong> vs <strong>抽象语法树（AST）</strong>：<br>
+CST 忠实反映文法规则，包含所有终结符（括号、分号等）。AST 则去掉了这些冗余，只保留程序的逻辑含义。例如 <code>(3 + 4)</code> 的 CST 有 5 个节点（括号、3、+、4），而 AST 只有 3 个节点（+、3、4）。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="semanir">7. 语义分析 & 中间代码生成</h2>
+
+<p>这两个阶段通常交织在一起进行：<strong>语义分析</strong>检查程序的逻辑正确性，<strong>中间代码生成</strong>将 AST 翻译成线性的中间表示。</p>
+
+<h3>7.1 语义分析</h3>
+
+<h4>符号表（Symbol Table）</h4>
+<p>符号表是语义分析的核心数据结构，它记录每个标识符的<strong>类型</strong>、<strong>作用域</strong>和<strong>其他属性</strong>。</p>
+
+<pre><code>// 符号表结构 — 栈式作用域
+SymbolTable {
+    scopes: Vec&lt;Scope&gt;,  // 作用域栈
+
+    // 每个 Scope 记录该作用域中声明的所有名字
+    Scope {
+        symbols: HashMap&lt;String, Symbol&gt;,
+    }
+
+    Symbol {
+        name: String,
+        sym_type: SymbolType,  // 变量 / 函数 / 常量
+        data_type: Type,       // int / float / void / char
+        is_const: bool,
+        param_types: Vec&lt;Type&gt;,  // 仅函数有
+        return_type: Type,       // 仅函数有
+    }
+}</code></pre>
+
+<h4>作用域管理</h4>
+<pre><code>// 进入新作用域时，压入新的 Scope
+fn enter_scope() {
+    scopes.push(Scope::new());
+}
+
+// 离开作用域时，弹出当前 Scope
+fn leave_scope() {
+    scopes.pop();
+}
+
+// 查找标识符：从内层到外层逐层查找
+fn lookup(name: &str) -> Option&lt;&Symbol&gt; {
+    for scope in scopes.iter().rev() {
+        if let Some(sym) = scope.symbols.get(name) {
+            return Some(sym);
+        }
+    }
+    None
+}</code></pre>
+
+<h4>类型检查</h4>
+
+<pre><code>// 类型检查规则示例
+
+// 1. 赋值兼容性检查
+fn check_assign(lhs_type: Type, rhs_type: Type) -> bool {
+    match (lhs_type, rhs_type) {
+        (Int, Int) => true,       // int → int ✓
+        (Float, Float) => true,   // float → float ✓
+        (Float, Int) => true,     // int → float ✓ (隐式转换)
+        (Int, Float) => true,     // float → int ✓ (截断)
+        _ => false,
+    }
+}
+
+// 2. 二元运算类型推导
+fn type_of_binop(op: BinOp, left: Type, right: Type) -> Type {
+    match (op, left, right) {
+        (Add|Sub|Mul|Div, Int, Int) => Int,
+        (Add|Sub|Mul|Div, Float, Float) => Float,
+        (Add|Sub|Mul|Div, Int, Float) => Float,  // 提升
+        (Add|Sub|Mul|Div, Float, Int) => Float,  // 提升
+        (Lt|Gt|Le|Ge|Eq|Ne, _, _) => Int,        // 比较结果为 int
+        (And|Or, Int, Int) => Int,
+        _ => error("type mismatch"),
+    }
+}
+
+// 3. 函数调用检查
+fn check_call(func: &Symbol, args: &[Expr]) -> Result&lt;Type&gt; {
+    if args.len() != func.param_types.len() {
+        return Err("参数个数不匹配");  // 错误 305
+    }
+    for (arg, expected) in args.iter().zip(&func.param_types) {
+        if !compatible(arg.type_of(), *expected) {
+            return Err("参数类型不匹配");  // 错误 306
+        }
+    }
+    Ok(func.return_type)
+}</code></pre>
+
+<h4>语义错误检测（10种）</h4>
+
+<table>
+<tr><th>代码</th><th>错误</th><th>检查时机</th></tr>
+<tr><td>301</td><td>名字重复声明</td><td>声明时检查当前作用域是否已有同名</td></tr>
+<tr><td>302</td><td>名字未声明使用</td><td>使用时从内到外查找符号表</td></tr>
+<tr><td>303</td><td>函数重复声明</td><td>函数声明时检查全局作用域</td></tr>
+<tr><td>304</td><td>函数未声明调用</td><td>函数调用时查找符号表</td></tr>
+<tr><td>305</td><td>参数个数不匹配</td><td>函数调用时比较实参和形参个数</td></tr>
+<tr><td>306</td><td>参数类型不匹配</td><td>函数调用时比较实参和形参类型</td></tr>
+<tr><td>307</td><td>返回值不匹配</td><td>return 语句检查返回类型</td></tr>
+<tr><td>308</td><td>break/continue 错误</td><td>检查是否在循环体内</td></tr>
+<tr><td>309</td><td>改变常量值</td><td>赋值时检查目标是否为 const</td></tr>
+<tr><td>310</td><td>运算对象类型不匹配</td><td>二元/一元运算时检查操作数类型</td></tr>
+</table>
+
+<h3>7.2 中间代码生成</h3>
+
+<p>语义分析通过后，将 AST 翻译成<strong>线性的中间代码</strong>。我们使用<strong>三地址码</strong>和<strong>四元式</strong>两种等价表示。</p>
+
+<h4>三地址码（Three-Address Code, TAC）</h4>
+<p>每条指令最多包含一个运算符和三个地址（两个操作数 + 一个结果）：</p>
+
+<pre><code>// 形式: result = arg1 op arg2
+
+t0 = 4 * 2      // 乘法优先级高，先计算
+t1 = 3 + t0     // 然后计算加法
+a = t1           // 赋值给变量 a</code></pre>
+
+<h4>翻译规则</h4>
+
+<table>
+<tr><th>AST 节点</th><th>翻译为三地址码</th></tr>
+<tr><td><code>a = b + c</code></td><td><code>t = b + c; a = t</code></td></tr>
+<tr><td><code>if (cond) S1 else S2</code></td><td><code>CJump(cond, L_else); S1; Jump(L_end); Label(L_else); S2; Label(L_end)</code></td></tr>
+<tr><td><code>while (cond) S</code></td><td><code>Jump(L_cond); Label(L_body); S; Label(L_cond); CJump(cond, L_body); Label(L_end)</code></td></tr>
+<tr><td><code>return expr</code></td><td><code>t = expr; Return t</code></td></tr>
+<tr><td><code>f(a, b)</code></td><td><code>Param a; Param b; t = Call f, 2</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quads">8. 四元式（Quadruples）</h2>
+
+<p>四元式是三地址码的一种具体实现形式，每条指令由四个字段组成：</p>
+
+<h3>8.1 四元式格式</h3>
+
+<pre><code>(op, arg1, arg2, result)
+
+op     : 运算符（Add, Sub, Mul, Div, Assign, Jump, ...）
+arg1   : 第一个操作数（变量名、常量、临时变量）
+arg2   : 第二个操作数（同上，一元运算时为 "-"）
+result : 结果存放位置（变量名或临时变量）</code></pre>
+
+<h3>8.2 完整示例</h3>
+
+<p>源代码：</p>
+<pre><code>int main() {
+    int a = 3 + 4 * 2;
+    print(a);
+    return 0;
+}</code></pre>
+
+<p>生成的四元式序列：</p>
+
+<table>
+<tr><th>#</th><th>op</th><th>arg1</th><th>arg2</th><th>result</th><th>对应代码</th></tr>
+<tr><td>1</td><td><span class="purple">FuncBegin</span></td><td>main</td><td>-</td><td>-</td><td>函数开始</td></tr>
+<tr><td>2</td><td><span class="green">Mul</span></td><td>4</td><td>2</td><td>t0</td><td>t0 = 4 * 2</td></tr>
+<tr><td>3</td><td><span class="green">Add</span></td><td>3</td><td>t0</td><td>t1</td><td>t1 = 3 + t0</td></tr>
+<tr><td>4</td><td><span class="cyan">Assign</span></td><td>t1</td><td>-</td><td>a</td><td>a = t1</td></tr>
+<tr><td>5</td><td><span class="blue">Param</span></td><td>a</td><td>-</td><td>-</td><td>参数: a</td></tr>
+<tr><td>6</td><td><span class="blue">Call</span></td><td>print</td><td>1</td><td>-</td><td>print(a)</td></tr>
+<tr><td>7</td><td><span class="highlight">Return</span></td><td>0</td><td>-</td><td>-</td><td>return 0</td></tr>
+<tr><td>8</td><td><span class="purple">FuncEnd</span></td><td>main</td><td>-</td><td>-</td><td>函数结束</td></tr>
+</table>
+
+<h3>8.3 控制流的四元式</h3>
+
+<p>if-else 语句：</p>
+<pre><code>// if (x > 0) { a = 1; } else { a = 2; }
+
+#  op       arg1    arg2    result   说明
+1  Gt       x       0       t0       t0 = x > 0
+2  CJump    t0      -       L_else   条件跳转
+3  Assign   1       -       a        a = 1 (then 分支)
+4  Jump     -       -       L_end    跳过 else
+5  Label    L_else  -       -        else 标签
+6  Assign   2       -       a        a = 2 (else 分支)
+7  Label    L_end   -       -        结束标签</code></pre>
+
+<p>while 循环：</p>
+<pre><code>// while (i < 10) { i = i + 1; }
+
+#  op       arg1    arg2    result   说明
+1  Jump     -       -       L_cond   跳到条件
+2  Label    L_body  -       -        循环体标签
+3  Add      i       1       t0       t0 = i + 1
+4  Assign   t0      -       i        i = t0
+5  Label    L_cond  -       -        条件标签
+6  Lt       i       10      t1       t1 = i < 10
+7  CJump    t1      -       L_body   为真则跳回循环体</code></pre>
+
+<h3>8.4 函数调用的四元式</h3>
+
+<pre><code>// int result = fib(5);
+
+#  op       arg1    arg2    result   说明
+1  Param    5       -       -        参数入栈
+2  Call     fib     1       t0       调用 fib，1 个参数
+3  Assign   t0      -       result   保存返回值
+
+// 函数定义
+#  op        arg1    arg2    result   说明
+1  FuncBegin fib     -       -        函数入口
+2  ...（函数体四元式）
+3  Return   t_last  -       -        返回值
+4  FuncEnd  fib     -       -        函数出口</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="opt">9. 代码优化（Code Optimization）</h2>
+
+<p>优化器对四元式序列进行分析和变换，在<strong>不改变程序语义</strong>的前提下提升代码质量。</p>
+
+<h3>9.1 优化的层次</h3>
+
+<pre><code>┌─────────────────────────────────────────────────┐
+│  局部优化 (Local Optimization)                   │
+│  作用范围: 单个基本块内                           │
+│  ● 常量折叠                                      │
+│  ● 代数化简                                      │
+│  ● 公共子表达式消除 (CSE)                         │
+├─────────────────────────────────────────────────┤
+│  全局优化 (Global Optimization)                   │
+│  作用范围: 整个函数                               │
+│  ● 活跃变量分析                                  │
+│  ● 循环检测                                      │
+├─────────────────────────────────────────────────┤
+│  过程间优化 (Interprocedural Optimization)        │
+│  作用范围: 跨函数                                 │
+│  ● 内联展开 (未实现)                              │
+└─────────────────────────────────────────────────┘</code></pre>
+
+<h3>9.2 常量折叠（Constant Folding）</h3>
+
+<p>在<strong>编译时</strong>计算常量表达式，将结果直接嵌入代码：</p>
+
+<pre><code>// 优化前                    // 优化后
+t0 = 3 + 4           →     t0 = 7
+t1 = 2 * 5           →     t1 = 10
+t2 = t0 - t1         →     t2 = -3
+if (1 > 0)           →     // 条件恒为真，删除 else 分支
+
+// 判断规则:
+// 如果 arg1 和 arg2 都是常量 → 编译时计算
+// 结果替换为常量，原计算指令可删除</code></pre>
+
+<h3>9.3 代数化简（Algebraic Simplification）</h3>
+
+<p>利用代数恒等式消除冗余运算：</p>
+
+<pre><code>// 加法恒等式
+x + 0  →  x          0 + x  →  x
+x - 0  →  x
+
+// 乘法恒等式
+x * 1  →  x          1 * x  →  x
+x * 0  →  0          0 * x  →  0
+
+// 幂等运算
+x | 0  →  x          x & -1 →  x
+
+// 示例:
+// 优化前                    // 优化后
+t0 = a + 0           →     t0 = a
+t1 = t0 * 1          →     t1 = t0
+t2 = b * 0           →     t2 = 0</code></pre>
+
+<h3>9.4 公共子表达式消除（CSE）</h3>
+
+<p>通过<strong>有向无环图（DAG）</strong>识别重复计算的表达式，共享结果：</p>
+
+<pre><code>// 优化前                    // 优化后
+t0 = a + b           →     t0 = a + b
+t1 = a + b           →     t1 = t0    // 复用 t0
+t2 = t0 * t1         →     t2 = t0 * t0
+
+// DAG 表示:
+//   a   b
+//    \ /
+//    (+)  ← t0, t1 指向同一个节点
+//    / \
+//   t0  t1
+//    \ /
+//    (*)  ← t2</code></pre>
+
+<h3>9.5 控制流图（CFG）构建</h3>
+
+<p>优化器首先将线性的四元式序列划分为<strong>基本块</strong>，构建 CFG：</p>
+
+<pre><code>// 基本块划分规则（领导者 Leader）:
+// 1. 第一条指令是领导者
+// 2. 跳转目标是领导者
+// 3. 跳转指令的下一条指令是领导者
+
+// 示例四元式:
+1: FuncBegin main          ← 领导者 (规则1)
+2: Mul 4 2 t0
+3: Add 3 t0 t1
+4: Assign t1 - a
+5: Param a - -
+6: Call print 1 -
+7: Return 0 - -
+8: FuncEnd main
+
+// 只有一个基本块（无跳转指令）
+BB0: [1-8]</code></pre>
+
+<p>更复杂的示例（含控制流）：</p>
+
+<pre><code>// while (i < 10) { print(i); i = i + 1; }
+
+#  四元式                         基本块
+1  Jump L_cond                   BB0 (Entry)
+2  Label L_body                  BB1 (Loop Body)
+3  Param i
+4  Call print 1
+5  Add i 1 t0
+6  Assign t0 - i
+7  Label L_cond                  BB2 (Condition)
+8  Lt i 10 t1
+9  CJump t1 L_body L_end
+
+// CFG:
+//   BB0 ──→ BB2 ←──┐
+//            │      │
+//         true     │
+//            ↓      │
+//           BB1 ────┘
+//            │
+//         false
+//            ↓
+//          BB3 (Exit)</code></pre>
+
+<h3>9.6 活跃变量分析</h3>
+
+<p>计算每个程序点上哪些变量是<strong>活跃的</strong>（将来会被使用），用于寄存器分配和死代码消除：</p>
+
+<pre><code>// DEF(v) = 基本块中 v 被定义（赋值）的集合
+// USE(v) = 基本块中 v 被使用（读取）的集合（在定义之前）
+
+// 示例:
+BB1: t0 = a + b     // DEF = {t0}, USE = {a, b}
+     t1 = t0 * c    // DEF = {t1}, USE = {t0, c}
+     x = t1         // DEF = {x},  USE = {t1}
+
+// 活跃变量分析（反向传播）:
+// IN[B]  = USE[B] ∪ (OUT[B] - DEF[B])
+// OUT[B] = ∪ IN[succ]</code></pre>
+
+<h3>9.7 循环检测</h3>
+
+<pre><code>// 基于支配关系和回边识别自然循环
+
+// 支配关系: 如果每条从入口到 B 的路径都经过 A，则 A 支配 B
+// 回边: B → A，其中 A 支配 B
+
+// 示例 CFG:
+//   BB0 → BB1 → BB2 → BB1  (BB2→BB1 是回边，因为 BB1 支配 BB2)
+
+// 自然循环: 回边的目标节点到源节点之间的所有节点
+// 循环 = {BB1, BB2}</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="optquads">10. 优化后的四元式</h2>
+
+<p>优化前后对比示例：</p>
+
+<h3>示例 1：常量折叠</h3>
+
+<table>
+<tr><th>优化前</th><th>优化后</th><th>说明</th></tr>
+<tr><td><code>Mul 4 2 t0</code></td><td rowspan="3"><code>Assign 11 - a</code></td><td rowspan="3">3+4*2 = 3+8 = 11<br>全部折叠为常量</td></tr>
+<tr><td><code>Add 3 t0 t1</code></td></tr>
+<tr><td><code>Assign t1 - a</code></td></tr>
+</table>
+
+<h3>示例 2：代数化简</h3>
+
+<table>
+<tr><th>优化前</th><th>优化后</th><th>说明</th></tr>
+<tr><td><code>Mul x 1 t0</code></td><td><code>Assign x - t0</code></td><td>x*1 → x</td></tr>
+<tr><td><code>Add t0 0 t1</code></td><td><code>Assign t0 - t1</code></td><td>t0+0 → t0</td></tr>
+<tr><td><code>Mul y 0 t2</code></td><td><code>Assign 0 - t2</code></td><td>y*0 → 0</td></tr>
+</table>
+
+<h3>示例 3：CSE</h3>
+
+<table>
+<tr><th>优化前</th><th>优化后</th></tr>
+<tr><td><code>t0 = a + b</code></td><td><code>t0 = a + b</code></td></tr>
+<tr><td><code>t1 = a + b</code></td><td><code>t1 = t0</code></td></tr>
+<tr><td><code>t2 = t0 * t1</code></td><td><code>t2 = t0 * t0</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="target">11. 目标代码生成（翻译器）</h2>
+
+<p>目标代码生成器将优化后的四元式翻译成可执行的形式。在 Mini-C 中有三种后端：</p>
+
+<h3>11.1 解释执行（Interpreter）</h3>
+
+<p>Mini-C 的默认后端是<strong>解释器</strong>，它直接遍历四元式序列并执行：</p>
+
+<pre><code>// 解释器的执行模型
+struct Interpreter {
+    pc: usize,                              // 程序计数器
+    labels: HashMap&lt;String, usize&gt;,         // 标签 → 指令地址映射
+    env: Vec&lt;HashMap&lt;String, Value&gt;&gt;,       // 变量环境（作用域栈）
+    temps: HashMap&lt;String, Value&gt;,          // 临时变量
+    call_stack: Vec&lt;Frame&gt;,                 // 调用栈
+}
+
+struct Frame {
+    func_name: String,      // 函数名
+    return_pc: usize,       // 返回地址
+    env: HashMap&lt;String, Value&gt;,  // 局部变量
+    temps: HashMap&lt;String, Value&gt;,  // 临时变量
+}
+
+// 执行循环
+loop {
+    let inst = &instructions[pc];
+    match inst.op {
+        Add => { env[inst.result] = eval(inst.arg1) + eval(inst.arg2); pc += 1; }
+        Sub => { env[inst.result] = eval(inst.arg1) - eval(inst.arg2); pc += 1; }
+        Mul => { env[inst.result] = eval(inst.arg1) * eval(inst.arg2); pc += 1; }
+        Div => { check_division_by_zero(inst.arg2); ... }
+        Assign => { env[inst.result] = eval(inst.arg1); pc += 1; }
+        Jump => { pc = labels[inst.arg1]; }
+        CJump => { if eval(inst.arg1) { pc = labels[inst.result]; } else { pc += 1; } }
+        Label => { pc += 1; }  // 标签是无操作
+        Param => { param_stack.push(eval(inst.arg1)); pc += 1; }
+        Call => { push_frame(inst.arg1, inst.arg2); pc = labels[inst.arg1]; }
+        Return => { pop_frame(); }
+        FuncBegin => { enter_function(inst.arg1); pc += 1; }
+        FuncEnd => { pc += 1; }
+        Print => { println!("{}", eval(inst.arg1)); pc += 1; }
+    }
+}</code></pre>
+
+<h3>11.2 LLVM IR 生成</h3>
+
+<p>四元式到 LLVM IR 的映射：</p>
+
+<table>
+<tr><th>四元式</th><th>LLVM IR</th></tr>
+<tr><td><code>VarDecl a</code></td><td><code>%a = alloca i32</code></td></tr>
+<tr><td><code>Assign val - a</code></td><td><code>store i32 %val, i32* %a</code></td></tr>
+<tr><td><code>Add a b t</code></td><td><code>%t = add i32 %a, %b</code></td></tr>
+<tr><td><code>Sub a b t</code></td><td><code>%t = sub i32 %a, %b</code></td></tr>
+<tr><td><code>Mul a b t</code></td><td><code>%t = mul i32 %a, %b</code></td></tr>
+<tr><td><code>Div a b t</code></td><td><code>%t = sdiv i32 %a, %b</code></td></tr>
+<tr><td><code>Lt a b t</code></td><td><code>%t = icmp slt i32 %a, %b</code></td></tr>
+<tr><td><code>Le a b t</code></td><td><code>%t = icmp sle i32 %a, %b</code></td></tr>
+<tr><td><code>CJump cond L</code></td><td><code>br i1 %cond, label %L, label %fall</code></td></tr>
+<tr><td><code>Jump L</code></td><td><code>br label %L</code></td></tr>
+<tr><td><code>Param a</code></td><td><code>(参数列表中直接使用 %a)</code></td></tr>
+<tr><td><code>Call f n t</code></td><td><code>%t = call i32 @f(i32 %arg1, ...)</code></td></tr>
+<tr><td><code>Return v</code></td><td><code>ret i32 %v</code></td></tr>
+</table>
+
+<h3>11.3 完整 LLVM IR 示例</h3>
+
+<pre><code>; 源代码: int main() { int a = 3 + 4 * 2; print(a); return 0; }
+
+define i32 @main() {
+entry:
+  %a = alloca i32
+  %t0 = mul i32 4, 2          ; 常量已折叠: %t0 = 8
+  %t1 = add i32 3, %t0        ; 常量已折叠: %t1 = 11
+  store i32 %t1, i32* %a
+  %a_val = load i32, i32* %a
+  call void @print(i32 %a_val)
+  ret i32 0
+}
+
+declare void @print(i32)</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="targetcode">12. 目标代码</h2>
+
+<p>编译的最终产物是<strong>目标代码</strong>，它可以是多种形态：</p>
+
+<h3>12.1 解释执行的结果</h3>
+<p>解释器直接输出程序运行结果，不生成独立的目标文件：</p>
+<pre><code>$ minic run program.mini
+11    ← print(a) 的输出
+$ echo $?
+0     ← return 0 的退出码</code></pre>
+
+<h3>12.2 LLVM IR 文件</h3>
+<p>使用 <code class="inline-code">minic ir</code> 命令生成 <code class="inline-code">.ll</code> 文件，可用 <code class="inline-code">llc</code> 编译为机器码：</p>
+<pre><code>$ minic ir program.mini -o program.ll
+$ llc program.ll -o program.s     # 生成汇编
+$ gcc program.s -o program        # 链接为可执行文件
+$ ./program
+11</code></pre>
+
+<h3>12.3 可视化输出</h3>
+<p>Mini-C 还能生成中间表示的可视化文件：</p>
+
+<pre><code>$ minic cfg program.mini     # 生成控制流图 DOT 文件
+$ minic dag program.mini     # 生成 DAG DOT 文件
+$ minic quads program.mini   # 输出四元式
+$ minic trace program.mini   # 生成执行跟踪</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="example">13. 完整示例：端到端追踪</h2>
+
+<p>以以下源代码为例，完整追踪编译的每一步：</p>
+
+<pre><code>int factorial(int n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+int main() {
+    int result = factorial(5);
+    print(result);
+    return 0;
+}</code></pre>
+
+<h3>Step 1: 词法分析 → Token 流</h3>
+
+<pre><code>[Keyword,int] [Ident,factorial] [(] [Keyword,int] [Ident,n] [)] [{]
+  [Keyword,if] [(] [Ident,n] [Op,<=] [IntLit,1] [)] [{]
+    [Keyword,return] [IntLit,1] [;]
+  [}]
+  [Keyword,return] [Ident,n] [Op,*] [Ident,factorial] [(] [Ident,n] [Op,-] [IntLit,1] [)] [;]
+[}]
+
+[Keyword,int] [Ident,main] [(] [)] [{]
+  [Keyword,int] [Ident,result] [Op,=] [Ident,factorial] [(] [IntLit,5] [)] [;]
+  [Keyword,print] [(] [Ident,result] [)] [;]
+  [Keyword,return] [IntLit,0] [;]
+[}]</code></pre>
+
+<h3>Step 2: 语法分析 → AST</h3>
+
+<pre><code>Program
+├── Function("factorial", Int, [Param("n", Int)])
+│   ├── If
+│   │   ├── cond: BinOp(Le, Ident("n"), IntLit(1))
+│   │   ├── then: [Return(IntLit(1))]
+│   │   └── else: null
+│   └── Return
+│       └── BinOp(Mul,
+│            Ident("n"),
+│            Call("factorial", [BinOp(Sub, Ident("n"), IntLit(1))])
+│          )
+└── Function("main", Int, [])
+    ├── VarDecl("result", Int,
+    │     Call("factorial", [IntLit(5)])
+    │   )
+    ├── Print(Ident("result"))
+    └── Return(IntLit(0))</code></pre>
+
+<h3>Step 3: 语义分析 → 符号表 + 类型标注</h3>
+
+<pre><code>符号表 (全局作用域):
+┌─────────────┬──────────┬────────────┬───────────────┐
+│    名字      │   类型   │   返回类型  │    参数类型    │
+├─────────────┼──────────┼────────────┼───────────────┤
+│  factorial  │  函数    │    int     │  [int]        │
+│  main       │  函数    │    int     │  []           │
+└─────────────┴──────────┴────────────┴───────────────┘
+
+类型检查:
+  ✓ factorial(n-1): n 是 int, 1 是 int, n-1 是 int, 匹配参数类型
+  ✓ n * factorial(n-1): int * int → int, 匹配返回类型
+  ✓ factorial(5): 5 是 int, 匹配参数类型
+  ✓ result = factorial(5): int = int, 类型兼容
+  ✓ print(result): result 是 int, print 接受 int
+  ✓ return 0: int, 匹配 main 返回类型</code></pre>
+
+<h3>Step 4: 中间代码生成 → 四元式</h3>
+
+<pre><code>// factorial 函数
+#  op         arg1      arg2      result    说明
+1  FuncBegin  factorial -         -
+2  Le         n         1         t0        t0 = (n <= 1)
+3  CJump      t0        -         L_then    if t0 goto L_then
+4  Jump       -         -         L_else    goto L_else
+5  Label      L_then    -         -
+6  Return     1         -         -         return 1
+7  Label      L_else    -         -
+8  Sub        n         1         t1        t1 = n - 1
+9  Param      t1        -         -         arg = t1
+10 Call       factorial 1         t2        t2 = factorial(t1)
+11 Mul        n         t2        t3        t3 = n * t2
+12 Return     t3        -         -         return t3
+13 FuncEnd    factorial -         -
+
+// main 函数
+#  op         arg1      arg2      result    说明
+14 FuncBegin  main      -         -
+15 Param      5         -         -         arg = 5
+16 Call       factorial 1         t4        t4 = factorial(5)
+17 Assign     t4        -         result    result = t4
+18 Param      result    -         -         arg = result
+19 Call       print     1         -         print(result)
+20 Return     0         -         -         return 0
+21 FuncEnd    main      -         -</code></pre>
+
+<h3>Step 5: 代码优化</h3>
+
+<pre><code>// 常量传播: 如果 n 是常量才能折叠，但 n 是参数，所以不能折叠
+// factorial 函数无法优化（依赖运行时输入）
+
+// main 函数:
+// 原始: Param 5 → Call factorial → Assign t4 → result
+// factorial(5) 不能在编译时计算（需要递归展开），保持不变
+
+// 优化结果: 无变化（此例无常量可折叠、无公共子表达式）
+// 注: 如果代码是 int a = 3 + 4 * 2; 则可折叠为 int a = 11;</code></pre>
+
+<h3>Step 6: 目标代码生成（解释执行）</h3>
+
+<pre><code>// 执行 factorial(5) 的调用栈变化:
+
+Call Stack:
+┌──────────────────┐
+│ main()           │  PC: 15, result: ?
+├──────────────────┤
+│ factorial(5)     │  PC: 8,  n: 5, t0: false
+├──────────────────┤
+│ factorial(4)     │  PC: 8,  n: 4, t0: false
+├──────────────────┤
+│ factorial(3)     │  PC: 8,  n: 3, t0: false
+├──────────────────┤
+│ factorial(2)     │  PC: 8,  n: 2, t0: false
+├──────────────────┤
+│ factorial(1)     │  PC: 3,  n: 1, t0: true → return 1
+└──────────────────┘
+
+回溯计算:
+  factorial(1) = 1
+  factorial(2) = 2 * 1 = 2
+  factorial(3) = 3 * 2 = 6
+  factorial(4) = 4 * 6 = 24
+  factorial(5) = 5 * 24 = 120
+
+输出:
+  120
+  (程序退出码: 0)</code></pre>
+
+<h3>Step 7: 目标代码（LLVM IR）</h3>
+
+<pre><code>define i32 @factorial(i32 %n) {
+entry:
+  %n.addr = alloca i32
+  store i32 %n, i32* %n.addr
+  %n1 = load i32, i32* %n.addr
+  %t0 = icmp sle i32 %n1, 1
+  br i1 %t0, label %then, label %else
+
+then:
+  ret i32 1
+
+else:
+  %n2 = load i32, i32* %n.addr
+  %n3 = load i32, i32* %n.addr
+  %t1 = sub i32 %n3, 1
+  %t2 = call i32 @factorial(i32 %t1)
+  %t3 = mul i32 %n2, %t2
+  ret i32 %t3
+}
+
+define i32 @main() {
+entry:
+  %result = alloca i32
+  %t4 = call i32 @factorial(i32 5)
+  store i32 %t4, i32* %result
+  %result1 = load i32, i32* %result
+  call void @print(i32 %result1)
+  ret i32 0
+}
+
+declare void @print(i32)
+declare i32 @factorial(i32)</code></pre>
+
+<!-- ============================================================ -->
+<h2>总结：数据流全景</h2>
+
+<div class="pipeline">┌─────────────────────────────────────────────────────────────────────────────┐
+│                           编译器数据流全景                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  "int a = 3 + 4 * 2;"                                                      │
+│       │                                                                     │
+│       │ <span class="green">① 词法分析</span> (DFA扫描)                                                │
+│       ▼                                                                     │
+│  [Keyword,int] [Ident,a] [Assign] [IntLit,3] [Plus] [IntLit,4]            │
+│  [Star] [IntLit,2] [Semicolon]                                             │
+│       │                                                                     │
+│       │ <span class="green">② 语法分析</span> (递归下降)                                                │
+│       ▼                                                                     │
+│  VarDecl("a", Int, BinOp(Add, IntLit(3), BinOp(Mul, IntLit(4), IntLit(2))))│
+│       │                                                                     │
+│       │ <span class="green">③ 语义分析</span> (符号表 + 类型检查)                                       │
+│       ▼                                                                     │
+│  带标注 AST + SymbolTable{a: int}                                           │
+│       │                                                                     │
+│       │ <span class="green">④ IR生成</span> (翻译方案)                                                  │
+│       ▼                                                                     │
+│  (Mul, 4, 2, t0)  (Add, 3, t0, t1)  (Assign, t1, -, a)                    │
+│       │                                                                     │
+│       │ <span class="green">⑤ 优化</span> (常量折叠)                                                    │
+│       ▼                                                                     │
+│  (Assign, 11, -, a)           ← 3 + 4*2 = 3 + 8 = 11                      │
+│       │                                                                     │
+│       │ <span class="green">⑥ 目标代码</span> (解释/LLVM IR)                                             │
+│       ▼                                                                     │
+│  解释执行: 直接输出结果                                                      │
+│  LLVM IR:  store i32 11, i32* %a                                           │
+│  x86汇编:  mov dword [rbp-4], 11                                           │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘</div>
+
+<div class="note">
+<strong>核心思想</strong>：编译器的本质是一个<strong>逐层降级的翻译器</strong>。每一阶段都把<strong>高层次的表示</strong>转换为<strong>更接近机器执行的低层次表示</strong>，同时进行各种检查和优化。整个过程保持语义不变——即源代码的含义在翻译过程中被忠实保留。
+</div>
+
+</body>
+</html>
