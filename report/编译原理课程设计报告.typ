@@ -248,6 +248,25 @@ pub struct Span {
 }
 ```
 
+`TokenKind` 枚举共定义了45个变体，分为6类：
+
+#table(
+  columns: 3,
+  table.header[类别][变体][数量],
+  [字面量], [`IntLit(i64)`, `FloatLit(f64)`, `StringLit(String)`, `CharLit(char)`], [4],
+  [标识符], [`Ident(String)`], [1],
+  [关键字], [`Int`, `Float`, `Void`, `Char`, `If`, `Else`, `While`, `For`, `Do`, `Return`, `Break`, `Continue`, `Const`, `Print`, `Input`], [15],
+  [运算符], [`Plus`, `Minus`, `Star`, `Slash`, `Percent`, `Assign`, `Eq`, `Ne`, `Lt`, `Gt`, `Le`, `Ge`, `And`, `Or`, `Not`, `Amp`], [16],
+  [分隔符], [`LParen`, `RParen`, `LBrace`, `RBrace`, `LBracket`, `RBracket`, `Semicolon`, `Comma`, `Dot`], [9],
+  [特殊], [`Eof`], [1],
+)
+
+设计要点：
+- 关键字是无数据变体（如`Int`、`If`），标识符携带字符串（`Ident(String)`），词法分析器读取标识符后查关键字表匹配
+- 字面量直接携带解析后的值（如`IntLit(42)`），后续阶段无需再转换
+- 运算符全部使用独立变体，不做复合存储，方便Parser中直接模式匹配
+- `TokenKind`和`Token`均派生`Serialize`/`Deserialize`，支持JSON序列化，供IDE通过Tauri Bridge传输给前端
+
 === 语法分析阶段
 
 输入：`Vec<Token>`
@@ -517,6 +536,80 @@ fn parse_stmt(&mut self) -> Result<Stmt> {
         TokenKind::Print => self.parse_print(),
         _ => self.parse_expr_stmt(),
     }
+}
+```
+
+=== 控制结构解析
+
+`parse_stmt` 通过模式匹配 lookahead Token 分派到具体的解析函数。各控制结构的解析逻辑如下：
+
+*if 语句*：先解析条件表达式，再解析 then 分支（支持块体和单语句），最后处理可选的 else 分支。
+
+```rust
+fn parse_if(&mut self) -> Result<Stmt> {
+    self.expect(&TokenKind::If)?;
+    self.expect(&TokenKind::LParen)?;
+    let cond = self.parse_expr()?;
+    self.expect(&TokenKind::RParen)?;
+    let then_body = if *self.peek() == TokenKind::LBrace {
+        self.advance();
+        let mut stmts = Vec::new();
+        while *self.peek() != TokenKind::RBrace { stmts.push(self.parse_stmt()?); }
+        self.expect(&TokenKind::RBrace)?;
+        stmts
+    } else { vec![self.parse_stmt()?] };
+    let else_body = if *self.peek() == TokenKind::Else {
+        self.advance();
+        Some(if *self.peek() == TokenKind::LBrace { /* 解析块体 */ } else { vec![self.parse_stmt()?] })
+    } else { None };
+    Ok(Stmt::If { cond, then_body, else_body })
+}
+```
+
+*while 循环*：先解析条件，再解析循环体。
+
+```rust
+fn parse_while(&mut self) -> Result<Stmt> {
+    self.expect(&TokenKind::While)?;
+    self.expect(&TokenKind::LParen)?;
+    let cond = self.parse_expr()?;
+    self.expect(&TokenKind::RParen)?;
+    let body = /* 解析循环体（块体或单语句） */;
+    Ok(Stmt::While { cond, body })
+}
+```
+
+*do-while 循环*：与 while 相反，先解析循环体，再解析条件，以分号结尾。
+
+```rust
+fn parse_do_while(&mut self) -> Result<Stmt> {
+    self.expect(&TokenKind::Do)?;
+    let body = /* 解析循环体 */;
+    self.expect(&TokenKind::While)?;
+    self.expect(&TokenKind::LParen)?;
+    let cond = self.parse_expr()?;
+    self.expect(&TokenKind::RParen)?;
+    self.expect(&TokenKind::Semicolon)?;
+    Ok(Stmt::DoWhile { body, cond })
+}
+```
+
+*for 循环*：三部分（init、cond、update）均可省略，通过 lookahead 判断。
+
+```rust
+fn parse_for(&mut self) -> Result<Stmt> {
+    self.expect(&TokenKind::For)?;
+    self.expect(&TokenKind::LParen)?;
+    let init = if *self.peek() == TokenKind::Semicolon { self.advance(); None }
+               else { Some(Box::new(self.parse_stmt()?)) };
+    let cond = if *self.peek() == TokenKind::Semicolon { None }
+               else { Some(self.parse_expr()?) };
+    self.expect(&TokenKind::Semicolon)?;
+    let update = if *self.peek() == TokenKind::RParen { None }
+                 else { Some(self.parse_expr()?) };
+    self.expect(&TokenKind::RParen)?;
+    let body = /* 解析循环体 */;
+    Ok(Stmt::For { init, cond, update, body })
 }
 ```
 
