@@ -214,7 +214,7 @@ impl Cfg {
                 .instructions
                 .iter()
                 .enumerate()
-                .map(|(i, inst)| format!("({}) {}", i, inst.to_quadruple()))
+                .map(|(i, inst)| format!("{}: {}", i, inst.to_quadruple()))
                 .collect::<Vec<_>>()
                 .join("\\l");
             dot.push_str(&format!("  \"{}\" [label=\"{}:\\l{}\"];\n", name, name, label));
@@ -246,7 +246,7 @@ impl Cfg {
         for (name, block) in &blocks {
             out.push_str(&format!("{}:\n", name));
             for (i, inst) in block.instructions.iter().enumerate() {
-                out.push_str(&format!("  ({}) {}\n", i, inst.to_quadruple()));
+                out.push_str(&format!("  {}:{}\n", i, inst.to_quadruple()));
             }
             if !block.predecessors.is_empty() {
                 out.push_str(&format!("  predecessors: {}\n", block.predecessors.join(", ")));

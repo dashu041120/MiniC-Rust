@@ -4,6 +4,10 @@ use regex::Regex;
 use std::fs;
 use std::process::Command;
 
+const PRINTF_DECLS: &str = r#"@.str = private unnamed_addr constant [4 x i8] c"%d\0A\00", align 1
+
+declare i32 @printf(i8*, ...)"#;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Quadruple {
     pub index: usize,
@@ -61,7 +65,10 @@ fn parse_quad(line: &str) -> Option<Quadruple> {
 fn convert(quads: &[Quadruple]) -> (String, Vec<ConversionStep>) {
     let mut steps = Vec::new();
     let mut output = Vec::new();
-    
+
+    // Check if we need printf
+    let has_print = quads.iter().any(|q| q.op == "PRINT");
+
     // Collect regular variables
     let mut regular_vars: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for q in quads {
@@ -71,22 +78,22 @@ fn convert(quads: &[Quadruple]) -> (String, Vec<ConversionStep>) {
             }
         }
     }
-    
+
     let temps: Vec<String> = quads.iter()
         .filter(|q| is_temp(&q.result))
         .map(|q| q.result.clone())
         .collect();
-    
+
     steps.push(ConversionStep {
         title: "Identify Variables".into(),
-        detail: format!("Regular (alloca): {:?}\nTemporary (SSA): {:?}", 
+        detail: format!("Regular (alloca): {:?}\nTemporary (SSA): {:?}",
             regular_vars.iter().collect::<Vec<_>>(), temps),
     });
-    
+
     // Basic block boundaries
     let mut jump_targets: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
     let mut jump_indices: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
-    
+
     for q in quads {
         if q.op.starts_with('J') {
             jump_indices.insert(q.index);
@@ -95,21 +102,25 @@ fn convert(quads: &[Quadruple]) -> (String, Vec<ConversionStep>) {
             }
         }
     }
-    
+
     let mut block_starts: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
     block_starts.insert(0);
     block_starts.extend(&jump_targets);
     for j in &jump_indices {
         block_starts.insert(j + 1);
     }
-    
+
     steps.push(ConversionStep {
         title: "Basic Block Boundaries".into(),
         detail: format!("Jump instructions: {:?}\nJump targets: {:?}\nBlock starts: {:?}",
             jump_indices, jump_targets, block_starts),
     });
-    
+
     // Generate IR
+    if has_print {
+        output.push(PRINTF_DECLS.to_string());
+        output.push(String::new());
+    }
     output.push("define i32 @main() {".into());
     output.push("entry:".into());
     for var in &regular_vars {
@@ -226,12 +237,21 @@ fn convert(quads: &[Quadruple]) -> (String, Vec<ConversionStep>) {
         } else if q.op == "return" {
             let val = emit_load(&q.arg1, &mut output, &mut load_counter);
             output.push(format!("  ret i32 {}", val));
-            
+
             steps.push(ConversionStep {
                 title: format!("Quad {}: (return, {}, _, _)", q.index, q.arg1),
                 detail: format!("Return: ret i32 {}", val),
             });
-            
+
+        } else if q.op == "PRINT" {
+            let val = emit_load(&q.arg1, &mut output, &mut load_counter);
+            output.push(format!("  call i32 (i8*, ...) @printf(i8* @.str, i32 {})", val));
+
+            steps.push(ConversionStep {
+                title: format!("Quad {}: (PRINT, {}, _, _)", q.index, q.arg1),
+                detail: format!("Print: call printf(i8* @.str, i32 {})", val),
+            });
+
         } else {
             output.push(format!("  ; unsupported: {}", q.op));
         }
@@ -294,7 +314,7 @@ pub fn convert_quads_to_ir(text: String) -> Result<ConversionResult, String> {
         .collect();
 
     if quads.is_empty() {
-        return Err("Cannot parse quadruples. Format: N: (op, arg1, arg2, result)".into());
+        return Err("Cannot parse quadruples. Format: N: (OP, arg1, arg2, result)".into());
     }
 
     let (ir, steps) = convert(&quads);
