@@ -8,3 +8,6 @@ dist/
 build/
 !frontend/dist/
 *.pdf
+.jj/
+.claude/
+target/

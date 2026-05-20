@@ -54,14 +54,7 @@
 // 章节自动编号
 #set heading(numbering: "1.1")
 
-// ===== 封面 =====
-#page(margin: 0pt)[
-  #image("封面.pdf", width: 100%, height: 100%)
-]
-#outline(title: "目录", depth: 3, indent: auto)
-#pagebreak()
-#set page(numbering: "1", number-align: center)
-#counter(page).update(1)
+
 
 // ===== 第一章 课程设计目的 =====
 = 课程设计目的
