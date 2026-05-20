@@ -1,0 +1,223 @@
+===== test2.4-3 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] chengfabiao
+[2:16] (
+[2:17] int
+[2:21] n
+[2:22] )
+[3:1] {
+[4:3] int
+[4:7] i
+[4:8] ,
+[4:9] j
+[4:10] ,
+[4:11] s
+[4:12] ;
+[5:3] for
+[5:6] (
+[5:7] i
+[5:8] =
+[5:9] 1
+[5:10] ;
+[5:11] i
+[5:12] <=
+[5:14] n
+[5:15] ;
+[5:16] i
+[5:17] =
+[5:18] i
+[5:19] +
+[5:20] 1
+[5:21] )
+[6:9] {
+[7:10] for
+[7:13] (
+[7:14] j
+[7:15] =
+[7:16] 1
+[7:17] ;
+[7:18] j
+[7:19] <=
+[7:21] i
+[7:22] ;
+[7:23] j
+[7:24] =
+[7:25] j
+[7:26] +
+[7:27] 1
+[7:28] )
+[8:9] {
+[9:14] s
+[9:15] =
+[9:16] i
+[9:17] *
+[9:18] j
+[9:19] ;
+[10:12] write
+[10:17] (
+[10:18] j
+[10:19] )
+[10:20] ;
+[10:21] write
+[10:26] (
+[10:27] "*"
+[10:30] )
+[10:31] ;
+[10:32] write
+[10:37] (
+[10:38] i
+[10:39] )
+[10:40] ;
+[10:41] write
+[10:46] (
+[10:47] "="
+[10:50] )
+[10:51] ;
+[10:52] write
+[10:57] (
+[10:58] s
+[10:60] )
+[10:61] ;
+[10:62] write
+[10:67] (
+[10:68] " "
+[10:71] )
+[10:72] ;
+[11:8] }
+[12:13] write
+[12:18] (
+[12:19] "
+"
+[12:23] )
+[12:24] ;
+[13:5] }
+[14:3] return
+[14:10] 0
+[14:11] ;
+[15:1] }
+[20:1] main
+[20:5] (
+[20:6] )
+[21:1] {
+[22:4] int
+[22:8] n
+[22:9] ;
+[23:4] n
+[23:5] =
+[23:6] read
+[23:10] (
+[23:11] )
+[23:12] ;
+[24:4] chengfabiao
+[24:15] (
+[24:16] n
+[24:17] )
+[24:18] ;
+[25:1] }
+[28:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function chengfabiao:
+   1:   param n
+   2:   i = 1
+   3:   goto forcond_2
+for_0:
+   5:   j = 1
+   6:   goto forcond_6
+for_4:
+   8:   t0 = i MUL j
+   9:   s = t0
+  10:   param j
+  11:   t1 = call write, 1
+  12:   param "*"
+  13:   t2 = call write, 1
+  14:   param i
+  15:   t3 = call write, 1
+  16:   param "="
+  17:   t4 = call write, 1
+  18:   param s
+  19:   t5 = call write, 1
+  20:   param " "
+  21:   t6 = call write, 1
+forupdate_7:
+  23:   t7 = j ADD 1
+  24:   j = t7
+forcond_6:
+  26:   t8 = j LE i
+  27:   if t8 goto for_4 else goto endfor_5
+endfor_5:
+  29:   param "
+"
+  30:   t9 = call write, 1
+forupdate_3:
+  32:   t10 = i ADD 1
+  33:   i = t10
+forcond_2:
+  35:   t11 = i LE n
+  36:   if t11 goto for_0 else goto endfor_1
+endfor_1:
+  38:   return 0
+end function chengfabiao
+function main:
+  41:   t12 = call read, 0
+  42:   n = t12
+  43:   param n
+  44:   t13 = call chengfabiao, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, chengfabiao, _, _)
+(1) (PARAM, n, _, _)
+(2) (ASSIGN, 1, _, i)
+(3) (JUMP, forcond_2, _, _)
+(4) (LABEL, for_0, _, _)
+(5) (ASSIGN, 1, _, j)
+(6) (JUMP, forcond_6, _, _)
+(7) (LABEL, for_4, _, _)
+(8) (MUL, i, j, t0)
+(9) (ASSIGN, t0, _, s)
+(10) (PARAM, j, _, _)
+(11) (CALL, write, 1, t1)
+(12) (PARAM, "*", _, _)
+(13) (CALL, write, 1, t2)
+(14) (PARAM, i, _, _)
+(15) (CALL, write, 1, t3)
+(16) (PARAM, "=", _, _)
+(17) (CALL, write, 1, t4)
+(18) (PARAM, s, _, _)
+(19) (CALL, write, 1, t5)
+(20) (PARAM, " ", _, _)
+(21) (CALL, write, 1, t6)
+(22) (LABEL, forupdate_7, _, _)
+(23) (ADD, j, 1, t7)
+(24) (ASSIGN, t7, _, j)
+(25) (LABEL, forcond_6, _, _)
+(26) (LE, j, i, t8)
+(27) (CJUMP, t8, for_4, endfor_5)
+(28) (LABEL, endfor_5, _, _)
+(29) (PARAM, "
+", _, _)
+(30) (CALL, write, 1, t9)
+(31) (LABEL, forupdate_3, _, _)
+(32) (ADD, i, 1, t10)
+(33) (ASSIGN, t10, _, i)
+(34) (LABEL, forcond_2, _, _)
+(35) (LE, i, n, t11)
+(36) (CJUMP, t11, for_0, endfor_1)
+(37) (LABEL, endfor_1, _, _)
+(38) (RETURN, 0, _, _)
+(39) (FUNC_END, chengfabiao, _, _)
+(40) (FUNC_BEGIN, main, _, _)
+(41) (CALL, read, 0, t12)
+(42) (ASSIGN, t12, _, n)
+(43) (PARAM, n, _, _)
+(44) (CALL, chengfabiao, 1, t13)
+(45) (FUNC_END, main, _, _)

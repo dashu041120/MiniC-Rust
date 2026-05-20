@@ -1,0 +1,219 @@
+===== test4.1-3 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] void
+[3:6] invert
+[3:12] (
+[3:13] int
+[3:16] )
+[3:17] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[5:1] {
+[6:4] int
+[6:8] k
+[6:9] ;
+[7:4] k
+[7:5] =
+[7:6] read
+[7:10] (
+[7:11] )
+[7:12] ;
+[8:4] invert
+[8:10] (
+[8:11] k
+[8:12] )
+[8:13] ;
+[9:1] }
+[11:1] void
+[11:6] invert
+[11:12] (
+[11:13] int
+[11:17] m
+[11:18] )
+[11:20] {
+[12:3] int
+[12:7] n
+[12:8] ;
+[13:3] if
+[13:5] (
+[13:6] m
+[13:7] >
+[13:8] 0
+[13:9] &&
+[13:11] m
+[13:12] <
+[13:13] 10
+[13:15] )
+[14:5] {
+[16:2] write
+[16:7] (
+[16:8] m
+[16:9] )
+[16:10] ;
+[17:6] }
+[18:4] else
+[18:8] {
+[19:10] n
+[19:11] =
+[19:12] m
+[19:13] %
+[19:14] 10
+[19:16] ;
+[20:10] write
+[20:15] (
+[20:16] n
+[20:17] )
+[20:18] ;
+[21:10] n
+[21:11] =
+[21:12] m
+[21:13] /
+[21:14] 10
+[21:16] ;
+[22:10] invert
+[22:16] (
+[22:17] n
+[22:18] )
+[22:19] ;
+[23:6] }
+[24:4] return
+[24:11] 0
+[24:12] ;
+[25:1] }
+[27:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function invert:
+   1:   param _p0
+end function invert
+function main:
+   4:   t0 = call read, 0
+   5:   k = t0
+   6:   param k
+   7:   t1 = call invert, 1
+end function main
+function invert:
+  10:   param m
+  11:   t2 = m GT 0
+  12:   t3 = m LT 10
+  13:   t4 = t2 AND t3
+  14:   if t4 goto then_0 else goto else_1
+then_0:
+  16:   param m
+  17:   t5 = call write, 1
+  18:   goto endif_2
+else_1:
+  20:   t6 = m MOD 10
+  21:   n = t6
+  22:   param n
+  23:   t7 = call write, 1
+  24:   t8 = m DIV 10
+  25:   n = t8
+  26:   param n
+  27:   t9 = call invert, 1
+endif_2:
+  29:   return 0
+end function invert
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, invert, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (FUNC_END, invert, _, _)
+(3) (FUNC_BEGIN, main, _, _)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, k)
+(6) (PARAM, k, _, _)
+(7) (CALL, invert, 1, t1)
+(8) (FUNC_END, main, _, _)
+(9) (FUNC_BEGIN, invert, _, _)
+(10) (PARAM, m, _, _)
+(11) (GT, m, 0, t2)
+(12) (LT, m, 10, t3)
+(13) (AND, t2, t3, t4)
+(14) (CJUMP, t4, then_0, else_1)
+(15) (LABEL, then_0, _, _)
+(16) (PARAM, m, _, _)
+(17) (CALL, write, 1, t5)
+(18) (JUMP, endif_2, _, _)
+(19) (LABEL, else_1, _, _)
+(20) (MOD, m, 10, t6)
+(21) (ASSIGN, t6, _, n)
+(22) (PARAM, n, _, _)
+(23) (CALL, write, 1, t7)
+(24) (DIV, m, 10, t8)
+(25) (ASSIGN, t8, _, n)
+(26) (PARAM, n, _, _)
+(27) (CALL, invert, 1, t9)
+(28) (LABEL, endif_2, _, _)
+(29) (RETURN, 0, _, _)
+(30) (FUNC_END, invert, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_read = alloca i32
+  %_v_k = alloca i32
+  %_v_invert = alloca i32
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_k
+  %v2 = load i32, ptr %_v_k
+  %t1 = call i32 @invert(i32 %v2)
+  ret i32 0
+}
+
+define i32 @invert(i32 %p_0) {
+entry:
+  %_v_m = alloca i32
+  store i32 %p_0, ptr %_v_m
+  %_v_write = alloca i32
+  %_v_n = alloca i32
+  %_v_invert = alloca i32
+  %v1 = load i32, ptr %_v_m
+  %cmp1 = icmp sgt i32 %v1, 0
+  %t2 = zext i1 %cmp1 to i32
+  %v2 = load i32, ptr %_v_m
+  %cmp2 = icmp slt i32 %v2, 10
+  %t3 = zext i1 %cmp2 to i32
+  %t4 = and i32 %t2, %t3
+  %cmp3 = icmp ne i32 %t4, 0
+  br i1 %cmp3, label %then_0, label %else_1
+then_0:
+  %t5 = add i32 0, 0
+  br label %endif_2
+else_1:
+  %v3 = load i32, ptr %_v_m
+  %t6 = srem i32 %v3, 10
+  store i32 %t6, ptr %_v_n
+  %v4 = load i32, ptr %_v_n
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v4)
+  %t7 = add i32 0, 0
+  %v5 = load i32, ptr %_v_m
+  %t8 = sdiv i32 %v5, 10
+  store i32 %t8, ptr %_v_n
+  %v6 = load i32, ptr %_v_n
+  %t9 = call i32 @invert(i32 %v6)
+  br label %endif_2
+endif_2:
+  ret i32 0
+}

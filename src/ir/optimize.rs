@@ -207,16 +207,24 @@ impl Cfg {
 
         // Sort blocks for consistent output
         let mut blocks: Vec<_> = self.blocks.iter().collect();
-        blocks.sort_by_key(|(name, _)| name.clone());
+        blocks.sort_by(|(name_a, _), (name_b, _)| {
+            let num_a = name_a.trim_start_matches('b').parse::<usize>().unwrap_or(0);
+            let num_b = name_b.trim_start_matches('b').parse::<usize>().unwrap_or(0);
+            if num_a > 0 && num_b > 0 {
+                num_a.cmp(&num_b)
+            } else {
+                name_a.cmp(name_b)
+            }
+        });
 
+        let mut global_idx = 0;
         for (name, block) in &blocks {
-            let label = block
-                .instructions
-                .iter()
-                .enumerate()
-                .map(|(i, inst)| format!("{}: {}", i, inst.to_quadruple()))
-                .collect::<Vec<_>>()
-                .join("\\l");
+            let mut label_parts = Vec::new();
+            for inst in &block.instructions {
+                label_parts.push(format!("{}: {}", global_idx, inst.to_quadruple()));
+                global_idx += 1;
+            }
+            let label = label_parts.join("\\l");
             dot.push_str(&format!("  \"{}\" [label=\"{}:\\l{}\"];\n", name, name, label));
         }
 
@@ -241,12 +249,22 @@ impl Cfg {
     pub fn display_blocks(&self) -> String {
         let mut out = String::new();
         let mut blocks: Vec<_> = self.blocks.iter().collect();
-        blocks.sort_by_key(|(name, _)| name.clone());
+        blocks.sort_by(|(name_a, _), (name_b, _)| {
+            let num_a = name_a.trim_start_matches('b').parse::<usize>().unwrap_or(0);
+            let num_b = name_b.trim_start_matches('b').parse::<usize>().unwrap_or(0);
+            if num_a > 0 && num_b > 0 {
+                num_a.cmp(&num_b)
+            } else {
+                name_a.cmp(name_b)
+            }
+        });
 
+        let mut global_idx = 0;
         for (name, block) in &blocks {
             out.push_str(&format!("{}:\n", name));
-            for (i, inst) in block.instructions.iter().enumerate() {
-                out.push_str(&format!("  {}:{}\n", i, inst.to_quadruple()));
+            for inst in &block.instructions {
+                out.push_str(&format!("  {}:{}\n", global_idx, inst.to_quadruple()));
+                global_idx += 1;
             }
             if !block.predecessors.is_empty() {
                 out.push_str(&format!("  predecessors: {}\n", block.predecessors.join(", ")));

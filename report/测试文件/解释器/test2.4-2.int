@@ -1,0 +1,196 @@
+===== test2.4-2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] main
+[3:5] (
+[3:6] )
+[3:7] {
+[5:5] int
+[5:9] N
+[5:11] =
+[5:13] read
+[5:17] (
+[5:18] )
+[5:20] ;
+[6:5] int
+[6:9] count
+[6:14] =
+[6:15] 0
+[6:16] ,
+[6:17] nprime
+[6:23] =
+[6:24] 0
+[6:25] ,
+[6:26] i
+[6:27] ,
+[6:28] j
+[6:29] ;
+[7:5] for
+[7:8] (
+[7:9] i
+[7:10] =
+[7:11] 2
+[7:12] ;
+[7:13] i
+[7:14] <=
+[7:16] N
+[7:17] ;
+[7:18] i
+[7:19] =
+[7:20] i
+[7:21] +
+[7:22] 1
+[7:23] )
+[7:25] {
+[8:8] nprime
+[8:15] =
+[8:17] 0
+[8:18] ;
+[9:8] for
+[9:11] (
+[9:12] j
+[9:13] =
+[9:14] 2
+[9:15] ;
+[9:16] j
+[9:17] <
+[9:18] i
+[9:19] ;
+[9:20] j
+[9:21] =
+[9:22] j
+[9:23] +
+[9:24] 1
+[9:25] )
+[9:27] {
+[10:5] if
+[10:7] (
+[10:8] i
+[10:9] %
+[10:10] j
+[10:12] ==
+[10:15] 0
+[10:16] )
+[10:18] nprime
+[10:25] =
+[10:27] nprime
+[10:34] +
+[10:36] 1
+[10:37] ;
+[11:8] }
+[12:8] if
+[12:10] (
+[12:11] nprime
+[12:18] ==
+[12:21] 0
+[12:22] )
+[12:24] {
+[13:13] write
+[13:18] (
+[13:19] i
+[13:20] )
+[13:21] ;
+[14:13] count
+[14:19] =
+[14:21] count
+[14:27] +
+[14:29] 1
+[14:30] ;
+[15:9] }
+[16:6] }
+[18:1] }
+[20:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   t0 = call read, 0
+   2:   N = t0
+   3:   count = 0
+   4:   nprime = 0
+   5:   i = 2
+   6:   goto forcond_2
+for_0:
+   8:   nprime = 0
+   9:   j = 2
+  10:   goto forcond_6
+for_4:
+  12:   t1 = i MOD j
+  13:   t2 = t1 EQ 0
+  14:   if t2 goto then_8 else goto endif_10
+then_8:
+  16:   t3 = nprime ADD 1
+  17:   nprime = t3
+endif_10:
+forupdate_7:
+  20:   t4 = j ADD 1
+  21:   j = t4
+forcond_6:
+  23:   t5 = j LT i
+  24:   if t5 goto for_4 else goto endfor_5
+endfor_5:
+  26:   t6 = nprime EQ 0
+  27:   if t6 goto then_11 else goto endif_13
+then_11:
+  29:   param i
+  30:   t7 = call write, 1
+  31:   t8 = count ADD 1
+  32:   count = t8
+endif_13:
+forupdate_3:
+  35:   t9 = i ADD 1
+  36:   i = t9
+forcond_2:
+  38:   t10 = i LE N
+  39:   if t10 goto for_0 else goto endfor_1
+endfor_1:
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (CALL, read, 0, t0)
+(2) (ASSIGN, t0, _, N)
+(3) (ASSIGN, 0, _, count)
+(4) (ASSIGN, 0, _, nprime)
+(5) (ASSIGN, 2, _, i)
+(6) (JUMP, forcond_2, _, _)
+(7) (LABEL, for_0, _, _)
+(8) (ASSIGN, 0, _, nprime)
+(9) (ASSIGN, 2, _, j)
+(10) (JUMP, forcond_6, _, _)
+(11) (LABEL, for_4, _, _)
+(12) (MOD, i, j, t1)
+(13) (EQ, t1, 0, t2)
+(14) (CJUMP, t2, then_8, endif_10)
+(15) (LABEL, then_8, _, _)
+(16) (ADD, nprime, 1, t3)
+(17) (ASSIGN, t3, _, nprime)
+(18) (LABEL, endif_10, _, _)
+(19) (LABEL, forupdate_7, _, _)
+(20) (ADD, j, 1, t4)
+(21) (ASSIGN, t4, _, j)
+(22) (LABEL, forcond_6, _, _)
+(23) (LT, j, i, t5)
+(24) (CJUMP, t5, for_4, endfor_5)
+(25) (LABEL, endfor_5, _, _)
+(26) (EQ, nprime, 0, t6)
+(27) (CJUMP, t6, then_11, endif_13)
+(28) (LABEL, then_11, _, _)
+(29) (PARAM, i, _, _)
+(30) (CALL, write, 1, t7)
+(31) (ADD, count, 1, t8)
+(32) (ASSIGN, t8, _, count)
+(33) (LABEL, endif_13, _, _)
+(34) (LABEL, forupdate_3, _, _)
+(35) (ADD, i, 1, t9)
+(36) (ASSIGN, t9, _, i)
+(37) (LABEL, forcond_2, _, _)
+(38) (LE, i, N, t10)
+(39) (CJUMP, t10, for_0, endfor_1)
+(40) (LABEL, endfor_1, _, _)
+(41) (FUNC_END, main, _, _)

@@ -60,6 +60,9 @@ pub struct LlvmGenerator {
     defined_funcs: HashSet<String>,
     // Format string names
     fmt_s_name: String,  // "%s" format for string printing
+    fmt_s_nl_name: String, // "%s\n" format for string printing with newline
+    fmt_int_name: String,  // "%d" format for integers (no newline)
+    fmt_int_nl_name: String, // "%d\n" format for integers with newline
     // Global declarations (printf, scanf, etc.)
     declarations: String,
 }
@@ -75,6 +78,7 @@ struct LlvmFunc {
     arrays: HashMap<String, usize>, // array base name -> size (max index + 1)
     temp_map: HashMap<usize, String>, // temp id -> LLVM register (%t0 -> %t0)
     param_buf: Vec<String>,   // collected Param values for next Call
+    pending_param_decls: usize, // remaining Param decls after FuncBegin
     load_counter: usize,      // %v1, %v2, ...
     cmp_counter: usize,       // %cmp1, %cmp2, ...
     needs_terminator: bool,   // current block needs a terminator
@@ -96,6 +100,7 @@ impl LlvmFunc {
             arrays: HashMap::new(),
             temp_map: HashMap::new(),
             param_buf: Vec::new(),
+            pending_param_decls: 0,
             load_counter: 0,
             cmp_counter: 0,
             needs_terminator: false,
@@ -124,6 +129,9 @@ impl LlvmGenerator {
             current_func: None,
             defined_funcs: HashSet::new(),
             fmt_s_name: String::new(),
+            fmt_s_nl_name: String::new(),
+            fmt_int_name: String::new(),
+            fmt_int_nl_name: String::new(),
             declarations: String::new(),
         }
     }
@@ -317,12 +325,16 @@ impl LlvmGenerator {
         self.declarations.push_str("\n");
 
         // Add format strings for I/O
-        let fmt_d = self.add_format("%d\n");      // for printf integers
-        let fmt_in = self.add_format("%d");        // for scanf integers
-        let fmt_space = self.add_format(" ");      // for printf space
-        let fmt_empty = self.add_format("");       // for printf newline only
-        let fmt_s = self.add_format("%s");         // for printf strings
+        let fmt_d_nl = self.add_format("%d\n");    // printf integers with newline
+        let fmt_d = self.add_format("%d");         // printf integers (no newline) / scanf integers
+        let _fmt_space = self.add_format(" ");     // printf space
+        let _fmt_newline = self.add_format("\n");  // printf newline only
+        let fmt_s = self.add_format("%s");         // printf strings
+        let fmt_s_nl = self.add_format("%s\n");    // printf strings with newline
         self.fmt_s_name = fmt_s;
+        self.fmt_s_nl_name = fmt_s_nl;
+        self.fmt_int_name = fmt_d;
+        self.fmt_int_nl_name = fmt_d_nl;
 
         // Process functions
         i = 0;
@@ -400,6 +412,7 @@ impl LlvmGenerator {
                         k += 1;
                     }
                     func.params = params.clone();
+                    func.pending_param_decls = params.len();
 
                     // Collect all variables and arrays
                     let (vars, arrays) = Self::collect_vars(instructions, i);
@@ -453,15 +466,13 @@ impl LlvmGenerator {
                 }
                 IrOp::Param => {
                     // Param instructions are handled in two contexts:
-                    // 1. Function parameters: already handled during FuncBegin
-                    // 2. Call arguments: collect for next Call
-                    if let Some(val) = &instructions[i].arg1 {
+                    // 1. Function parameters right after FuncBegin: skip
+                    // 2. Call arguments elsewhere: collect for next Call
+                    if self.cur().pending_param_decls > 0 {
+                        self.cur().pending_param_decls -= 1;
+                    } else if let Some(val) = &instructions[i].arg1 {
                         match val {
-                            Value::Var(name) if self.cur().params.contains(name) => {
-                                // Function parameter store, skip
-                            }
                             Value::StringConst(s) => {
-                                // String constant - pass as i8* pointer
                                 let global = self.add_string(s);
                                 self.cur().param_buf.push(format!("i8* {}", global));
                             }
@@ -608,18 +619,23 @@ impl LlvmGenerator {
                     let right = self.load_i32(instructions[i].arg2.as_ref().unwrap());
                     let result = instructions[i].result.as_ref().unwrap();
                     // Logical AND: (left != 0) && (right != 0) ? 1 : 0
-                    // Use bitwise AND for simplicity (works for 0/1 values)
+                    let cmp_l = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = icmp ne i32 {}, 0", cmp_l, left));
+                    let cmp_r = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = icmp ne i32 {}, 0", cmp_r, right));
+                    let cmp_and = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = and i1 {}, {}", cmp_and, cmp_l, cmp_r));
                     match result {
                         Value::Temp(id) => {
                             self.emit(&format!(
-                                "  %t{} = and i32 {}, {}",
-                                id, left, right
+                                "  %t{} = zext i1 {} to i32",
+                                id, cmp_and
                             ));
                         }
                         Value::Var(name) => {
                             let sname = sanitize_name(name);
                             let reg = self.cur().new_temp_reg();
-                            self.emit(&format!("  {} = and i32 {}, {}", reg, left, right));
+                            self.emit(&format!("  {} = zext i1 {} to i32", reg, cmp_and));
                             self.emit(&format!("  store i32 {}, ptr %{}", reg, sname));
                         }
                         _ => {}
@@ -630,17 +646,24 @@ impl LlvmGenerator {
                     let left = self.load_i32(instructions[i].arg1.as_ref().unwrap());
                     let right = self.load_i32(instructions[i].arg2.as_ref().unwrap());
                     let result = instructions[i].result.as_ref().unwrap();
+                    // Logical OR: (left != 0) || (right != 0) ? 1 : 0
+                    let cmp_l = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = icmp ne i32 {}, 0", cmp_l, left));
+                    let cmp_r = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = icmp ne i32 {}, 0", cmp_r, right));
+                    let cmp_or = self.cur().new_cmp_reg();
+                    self.emit(&format!("  {} = or i1 {}, {}", cmp_or, cmp_l, cmp_r));
                     match result {
                         Value::Temp(id) => {
                             self.emit(&format!(
-                                "  %t{} = or i32 {}, {}",
-                                id, left, right
+                                "  %t{} = zext i1 {} to i32",
+                                id, cmp_or
                             ));
                         }
                         Value::Var(name) => {
                             let sname = sanitize_name(name);
                             let reg = self.cur().new_temp_reg();
-                            self.emit(&format!("  {} = or i32 {}, {}", reg, left, right));
+                            self.emit(&format!("  {} = zext i1 {} to i32", reg, cmp_or));
                             self.emit(&format!("  store i32 {}, ptr %{}", reg, sname));
                         }
                         _ => {}
@@ -845,18 +868,28 @@ impl LlvmGenerator {
 
                     // Handle built-in functions
                     if func_name == "print" || func_name == "write" {
+                        let is_print = func_name == "print";
+                        let fmt_int = if is_print {
+                            self.fmt_int_nl_name.clone()
+                        } else {
+                            self.fmt_int_name.clone()
+                        };
+                        let fmt_str = if is_print {
+                            self.fmt_s_nl_name.clone()
+                        } else {
+                            self.fmt_s_name.clone()
+                        };
                         if let Some(val) = params.first() {
                             if val.starts_with("i8*") {
                                 let str_name = val.strip_prefix("i8* ").unwrap_or(val);
                                 self.emit(&format!(
                                     "  call i32 (i8*, ...) @printf(i8* {}, i8* {})",
-                                    self.fmt_s_name, str_name
+                                    fmt_str, str_name
                                 ));
                             } else {
-                                let fmt_name = "@.str.0".to_string();
                                 self.emit(&format!(
                                     "  call i32 (i8*, ...) @printf(i8* {}, i32 {})",
-                                    fmt_name, val
+                                    fmt_int, val
                                 ));
                             }
                         }
@@ -868,7 +901,7 @@ impl LlvmGenerator {
                         self.funcs.last_mut().unwrap().load_counter += 1;
                         let tmp_var = format!("_input_{}", load_ctr);
                         self.emit(&format!("  %{} = alloca i32", tmp_var));
-                        let fmt_in = "@.str.1".to_string();
+                        let fmt_in = self.fmt_int_name.clone();
                         self.emit(&format!(
                             "  call i32 (i8*, ...) @scanf(i8* {}, ptr %{})",
                             fmt_in, tmp_var

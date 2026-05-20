@@ -1,0 +1,331 @@
+===== test2.5 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] void
+[3:6] main
+[3:10] (
+[3:11] )
+[4:1] {
+[5:2] int
+[5:6] n
+[5:7] =
+[5:8] 0
+[5:9] ;
+[6:2] int
+[6:6] i
+[6:7] =
+[6:8] 0
+[6:9] ;
+[7:2] int
+[7:6] j
+[7:7] =
+[7:8] 0
+[7:9] ;
+[8:2] n
+[8:4] =
+[8:6] read
+[8:10] (
+[8:11] )
+[8:12] ;
+[9:2] write
+[9:7] (
+[9:8] "小于"
+[9:12] )
+[9:13] ;
+[10:2] write
+[10:7] (
+[10:8] n
+[10:9] )
+[10:10] ;
+[11:2] write
+[11:7] (
+[11:8] "的素数有："
+[11:15] )
+[11:16] ;
+[12:2] write
+[12:7] (
+[12:8] "
+"
+[12:12] )
+[12:13] ;
+[13:2] for
+[13:5] (
+[13:6] i
+[13:7] =
+[13:8] 2
+[13:9] ;
+[13:10] i
+[13:11] <
+[13:12] n
+[13:13] ;
+[13:14] i
+[13:15] =
+[13:16] i
+[13:17] +
+[13:18] 1
+[13:19] )
+[14:2] {
+[15:3] for
+[15:6] (
+[15:7] j
+[15:8] =
+[15:9] 2
+[15:10] ;
+[15:11] j
+[15:12] <
+[15:13] i
+[15:14] ;
+[15:15] j
+[15:16] =
+[15:17] j
+[15:18] +
+[15:19] 1
+[15:20] )
+[16:3] {
+[17:4] if
+[17:6] (
+[17:7] i
+[17:8] %
+[17:9] j
+[17:10] ==
+[17:12] 0
+[17:13] )
+[18:4] {
+[18:5] break
+[18:10] ;
+[18:11] }
+[19:3] }
+[20:3] if
+[20:5] (
+[20:6] j
+[20:7] ==
+[20:9] i
+[20:10] )
+[21:3] {
+[21:4] write
+[21:9] (
+[21:10] i
+[21:11] )
+[21:12] ;
+[21:13] write
+[21:18] (
+[21:19] "
+"
+[21:23] )
+[21:24] ;
+[21:25] }
+[22:2] }
+[23:1] }
+[23:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   n = 0
+   2:   i = 0
+   3:   j = 0
+   4:   t0 = call read, 0
+   5:   n = t0
+   6:   param "小于"
+   7:   t1 = call write, 1
+   8:   param n
+   9:   t2 = call write, 1
+  10:   param "的素数有："
+  11:   t3 = call write, 1
+  12:   param "
+"
+  13:   t4 = call write, 1
+  14:   i = 2
+  15:   goto forcond_2
+for_0:
+  17:   j = 2
+  18:   goto forcond_6
+for_4:
+  20:   t5 = i MOD j
+  21:   t6 = t5 EQ 0
+  22:   if t6 goto then_8 else goto endif_10
+then_8:
+  24:   goto endfor_5
+endif_10:
+forupdate_7:
+  27:   t7 = j ADD 1
+  28:   j = t7
+forcond_6:
+  30:   t8 = j LT i
+  31:   if t8 goto for_4 else goto endfor_5
+endfor_5:
+  33:   t9 = j EQ i
+  34:   if t9 goto then_11 else goto endif_13
+then_11:
+  36:   param i
+  37:   t10 = call write, 1
+  38:   param "
+"
+  39:   t11 = call write, 1
+endif_13:
+forupdate_3:
+  42:   t12 = i ADD 1
+  43:   i = t12
+forcond_2:
+  45:   t13 = i LT n
+  46:   if t13 goto for_0 else goto endfor_1
+endfor_1:
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 0, _, n)
+(2) (ASSIGN, 0, _, i)
+(3) (ASSIGN, 0, _, j)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, n)
+(6) (PARAM, "小于", _, _)
+(7) (CALL, write, 1, t1)
+(8) (PARAM, n, _, _)
+(9) (CALL, write, 1, t2)
+(10) (PARAM, "的素数有：", _, _)
+(11) (CALL, write, 1, t3)
+(12) (PARAM, "
+", _, _)
+(13) (CALL, write, 1, t4)
+(14) (ASSIGN, 2, _, i)
+(15) (JUMP, forcond_2, _, _)
+(16) (LABEL, for_0, _, _)
+(17) (ASSIGN, 2, _, j)
+(18) (JUMP, forcond_6, _, _)
+(19) (LABEL, for_4, _, _)
+(20) (MOD, i, j, t5)
+(21) (EQ, t5, 0, t6)
+(22) (CJUMP, t6, then_8, endif_10)
+(23) (LABEL, then_8, _, _)
+(24) (JUMP, endfor_5, _, _)
+(25) (LABEL, endif_10, _, _)
+(26) (LABEL, forupdate_7, _, _)
+(27) (ADD, j, 1, t7)
+(28) (ASSIGN, t7, _, j)
+(29) (LABEL, forcond_6, _, _)
+(30) (LT, j, i, t8)
+(31) (CJUMP, t8, for_4, endfor_5)
+(32) (LABEL, endfor_5, _, _)
+(33) (EQ, j, i, t9)
+(34) (CJUMP, t9, then_11, endif_13)
+(35) (LABEL, then_11, _, _)
+(36) (PARAM, i, _, _)
+(37) (CALL, write, 1, t10)
+(38) (PARAM, "
+", _, _)
+(39) (CALL, write, 1, t11)
+(40) (LABEL, endif_13, _, _)
+(41) (LABEL, forupdate_3, _, _)
+(42) (ADD, i, 1, t12)
+(43) (ASSIGN, t12, _, i)
+(44) (LABEL, forcond_2, _, _)
+(45) (LT, i, n, t13)
+(46) (CJUMP, t13, for_0, endfor_1)
+(47) (LABEL, endfor_1, _, _)
+(48) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+@.str.5 = private unnamed_addr constant [7 x i8] [i8 229, i8 176, i8 143, i8 228, i8 186, i8 142, i8 0]
+@.str.6 = private unnamed_addr constant [16 x i8] [i8 231, i8 154, i8 132, i8 231, i8 180, i8 160, i8 230, i8 149, i8 176, i8 230, i8 156, i8 137, i8 239, i8 188, i8 154, i8 0]
+@.str.7 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+@.str.8 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_n = alloca i32
+  %_v_i = alloca i32
+  %_v_j = alloca i32
+  %_v_read = alloca i32
+  %_v_write = alloca i32
+  store i32 0, ptr %_v_n
+  store i32 0, ptr %_v_i
+  store i32 0, ptr %_v_j
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_n
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.5)
+  %t1 = add i32 0, 0
+  %v2 = load i32, ptr %_v_n
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v2)
+  %t2 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.6)
+  %t3 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.7)
+  %t4 = add i32 0, 0
+  store i32 2, ptr %_v_i
+  br label %forcond_2
+for_0:
+  store i32 2, ptr %_v_j
+  br label %forcond_6
+for_4:
+  %v3 = load i32, ptr %_v_i
+  %v4 = load i32, ptr %_v_j
+  %t5 = srem i32 %v3, %v4
+  %cmp1 = icmp eq i32 %t5, 0
+  %t6 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t6, 0
+  br i1 %cmp2, label %then_8, label %endif_10
+then_8:
+  br label %endfor_5
+endif_10:
+  br label %forupdate_7
+forupdate_7:
+  %v5 = load i32, ptr %_v_j
+  %t7 = add i32 %v5, 1
+  store i32 %t7, ptr %_v_j
+  br label %forcond_6
+forcond_6:
+  %v6 = load i32, ptr %_v_j
+  %v7 = load i32, ptr %_v_i
+  %cmp3 = icmp slt i32 %v6, %v7
+  %t8 = zext i1 %cmp3 to i32
+  %cmp4 = icmp ne i32 %t8, 0
+  br i1 %cmp4, label %for_4, label %endfor_5
+endfor_5:
+  %v8 = load i32, ptr %_v_j
+  %v9 = load i32, ptr %_v_i
+  %cmp5 = icmp eq i32 %v8, %v9
+  %t9 = zext i1 %cmp5 to i32
+  %cmp6 = icmp ne i32 %t9, 0
+  br i1 %cmp6, label %then_11, label %endif_13
+then_11:
+  %v10 = load i32, ptr %_v_i
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v10)
+  %t10 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.8)
+  %t11 = add i32 0, 0
+  br label %endif_13
+endif_13:
+  br label %forupdate_3
+forupdate_3:
+  %v11 = load i32, ptr %_v_i
+  %t12 = add i32 %v11, 1
+  store i32 %t12, ptr %_v_i
+  br label %forcond_2
+forcond_2:
+  %v12 = load i32, ptr %_v_i
+  %v13 = load i32, ptr %_v_n
+  %cmp7 = icmp slt i32 %v12, %v13
+  %t13 = zext i1 %cmp7 to i32
+  %cmp8 = icmp ne i32 %t13, 0
+  br i1 %cmp8, label %for_0, label %endfor_1
+endfor_1:
+  ret i32 0
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run all compiler test cases through LLVM IR compilation and generate terminal-style PNG screenshots."""
-import subprocess, os, re, tempfile, sys
+import subprocess, os, re, tempfile, sys, unicodedata
 from pathlib import Path
 
 try:
@@ -84,6 +84,10 @@ def preprocess(source):
     source = re.sub(r'(\w+)\+\+', r'\1 = \1 + 1', source)
     source = re.sub(r'input\s*\(\s*(\w+)\s*\)', r'\1 = input()', source)
     source = re.sub(r'output\s*\(', 'print(', source)
+
+    # Fix Chinese newline markers: write("换行") -> write("\n")
+    source = source.replace('write("换行")', 'write("\\n")')
+    source = source.replace("write('换行')", 'write("\\n")')
     return source
 
 def terminal_png(text, output_path, title="minic"):
@@ -99,7 +103,9 @@ def terminal_png(text, output_path, title="minic"):
     title_bar_height = 32
 
     font = None
-    for fpath in ["/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf",
+    for fpath in ["/home/dashu/.nix-profile/share/fonts/truetype/Sarasa-Regular.ttc",
+                  "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf",
                   "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
                   "/usr/share/fonts/TTF/DejaVuSansMono.ttf"]:
         try:
@@ -110,18 +116,33 @@ def terminal_png(text, output_path, title="minic"):
     if font is None:
         font = ImageFont.load_default()
 
+    def display_width(s):
+        w = 0
+        for ch in s:
+            eaw = unicodedata.east_asian_width(ch)
+            w += 2 if eaw in ('W', 'F') else 1
+        return w
+
     lines = text.split('\n')
     max_chars = 90
     wrapped = []
     for line in lines:
-        while len(line) > max_chars:
-            wrapped.append(line[:max_chars])
-            line = line[max_chars:]
+        while display_width(line) > max_chars:
+            cut = 0
+            cw = 0
+            for i, ch in enumerate(line):
+                ew = 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+                if cw + ew > max_chars:
+                    break
+                cw += ew
+                cut = i + 1
+            wrapped.append(line[:cut])
+            line = line[cut:]
         wrapped.append(line)
     lines = wrapped
 
     char_width = font_size // 2 + 1
-    width = max(max(len(line) for line in lines) * char_width + padding * 2, 600)
+    width = max(max(display_width(line) for line in lines) * char_width + padding * 2, 600)
     max_height = 800
     height = min(title_bar_height + len(lines) * line_height + padding * 2, max_height)
 
@@ -132,7 +153,8 @@ def terminal_png(text, output_path, title="minic"):
     draw.ellipse([10, 10, 24, 24], fill=(255, 95, 86))
     draw.ellipse([30, 10, 44, 24], fill=(255, 189, 46))
     draw.ellipse([50, 10, 64, 24], fill=(39, 201, 63))
-    draw.text((width // 2 - len(title) * 4, 7), title, fill=(180, 180, 180), font=font)
+    title_display_w = sum(2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1 for ch in title)
+    draw.text((width // 2 - title_display_w * (font_size // 4), 7), title, fill=(180, 180, 180), font=font)
 
     y = title_bar_height + padding
     prompt = "$ minic llvm-run test.txt"

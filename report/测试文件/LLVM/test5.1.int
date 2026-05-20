@@ -1,0 +1,207 @@
+===== test5.1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] int
+[3:5] seq
+[3:8] (
+[3:9] int
+[3:12] )
+[3:13] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[5:1] {
+[6:4] int
+[6:8] n
+[6:9] ;
+[7:4] n
+[7:5] =
+[7:6] read
+[7:10] (
+[7:11] )
+[7:12] ;
+[8:4] write
+[8:9] (
+[8:10] seq
+[8:13] (
+[8:14] n
+[8:15] )
+[8:16] )
+[8:17] ;
+[9:1] }
+[11:1] int
+[11:5] seq
+[11:8] (
+[11:9] int
+[11:13] m
+[11:14] )
+[12:1] {
+[13:7] int
+[13:11] s
+[13:12] ,
+[13:13] a
+[13:14] ,
+[13:15] b
+[13:16] ;
+[14:7] if
+[14:9] (
+[14:10] m
+[14:11] <=
+[14:13] 2
+[14:14] )
+[15:11] s
+[15:12] =
+[15:13] 1
+[15:14] ;
+[16:7] else
+[16:11] {
+[17:6] s
+[17:7] =
+[17:8] seq
+[17:11] (
+[17:12] m
+[17:13] -
+[17:14] 1
+[17:15] )
+[17:16] +
+[17:17] seq
+[17:20] (
+[17:21] m
+[17:22] -
+[17:23] 2
+[17:24] )
+[17:25] ;
+[18:7] }
+[19:7] return
+[19:14] s
+[19:15] ;
+[21:1] }
+[21:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function seq:
+   1:   param _p0
+end function seq
+function main:
+   4:   t0 = call read, 0
+   5:   n = t0
+   6:   param n
+   7:   t1 = call seq, 1
+   8:   param t1
+   9:   t2 = call write, 1
+end function main
+function seq:
+  12:   param m
+  13:   t3 = m LE 2
+  14:   if t3 goto then_0 else goto else_1
+then_0:
+  16:   s = 1
+  17:   goto endif_2
+else_1:
+  19:   t4 = m SUB 1
+  20:   param t4
+  21:   t5 = call seq, 1
+  22:   t6 = m SUB 2
+  23:   param t6
+  24:   t7 = call seq, 1
+  25:   t8 = t5 ADD t7
+  26:   s = t8
+endif_2:
+  28:   return s
+end function seq
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, seq, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (FUNC_END, seq, _, _)
+(3) (FUNC_BEGIN, main, _, _)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, n)
+(6) (PARAM, n, _, _)
+(7) (CALL, seq, 1, t1)
+(8) (PARAM, t1, _, _)
+(9) (CALL, write, 1, t2)
+(10) (FUNC_END, main, _, _)
+(11) (FUNC_BEGIN, seq, _, _)
+(12) (PARAM, m, _, _)
+(13) (LE, m, 2, t3)
+(14) (CJUMP, t3, then_0, else_1)
+(15) (LABEL, then_0, _, _)
+(16) (ASSIGN, 1, _, s)
+(17) (JUMP, endif_2, _, _)
+(18) (LABEL, else_1, _, _)
+(19) (SUB, m, 1, t4)
+(20) (PARAM, t4, _, _)
+(21) (CALL, seq, 1, t5)
+(22) (SUB, m, 2, t6)
+(23) (PARAM, t6, _, _)
+(24) (CALL, seq, 1, t7)
+(25) (ADD, t5, t7, t8)
+(26) (ASSIGN, t8, _, s)
+(27) (LABEL, endif_2, _, _)
+(28) (RETURN, s, _, _)
+(29) (FUNC_END, seq, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_read = alloca i32
+  %_v_n = alloca i32
+  %_v_seq = alloca i32
+  %_v_write = alloca i32
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_n
+  %v2 = load i32, ptr %_v_n
+  %t1 = call i32 @seq(i32 %v2)
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %t1)
+  %t2 = add i32 0, 0
+  ret i32 0
+}
+
+define i32 @seq(i32 %p_0) {
+entry:
+  %_v_m = alloca i32
+  store i32 %p_0, ptr %_v_m
+  %_v_s = alloca i32
+  %_v_seq = alloca i32
+  %v1 = load i32, ptr %_v_m
+  %cmp1 = icmp sle i32 %v1, 2
+  %t3 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t3, 0
+  br i1 %cmp2, label %then_0, label %else_1
+then_0:
+  store i32 1, ptr %_v_s
+  br label %endif_2
+else_1:
+  %v2 = load i32, ptr %_v_m
+  %t4 = sub i32 %v2, 1
+  %t5 = call i32 @seq(i32 %t4)
+  %v3 = load i32, ptr %_v_m
+  %t6 = sub i32 %v3, 2
+  %t7 = call i32 @seq(i32 %t6)
+  %t8 = add i32 %t5, %t7
+  store i32 %t8, ptr %_v_s
+  br label %endif_2
+endif_2:
+  %v4 = load i32, ptr %_v_s
+  ret i32 %v4
+}

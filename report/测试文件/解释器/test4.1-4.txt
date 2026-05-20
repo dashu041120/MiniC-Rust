@@ -1,0 +1,27 @@
+
+
+int gcd(int, int);
+
+int main(void)
+{
+    int a;
+    int b;
+    int c;
+    a = input();
+    b = input();
+    c = gcd(a, b);
+    print(c);
+    return 0;
+}
+int gcd(int x, int y)
+{
+    if(y == 0)
+    {
+        return x;
+    }
+    else
+    {
+        return gcd(y, x-x/y*y);
+    }
+    return 0;
+}

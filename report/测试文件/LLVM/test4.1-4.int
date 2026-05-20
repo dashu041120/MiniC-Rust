@@ -1,0 +1,249 @@
+===== test4.1-4 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] int
+[3:5] gcd
+[3:8] (
+[3:9] int
+[3:12] ,
+[3:14] int
+[3:17] )
+[3:18] ;
+[5:1] int
+[5:5] main
+[5:9] (
+[5:10] void
+[5:14] )
+[6:1] {
+[7:5] int
+[7:9] a
+[7:10] ;
+[8:5] int
+[8:9] b
+[8:10] ;
+[9:5] int
+[9:9] c
+[9:10] ;
+[10:5] a
+[10:7] =
+[10:9] input
+[10:14] (
+[10:15] )
+[10:16] ;
+[11:5] b
+[11:7] =
+[11:9] input
+[11:14] (
+[11:15] )
+[11:16] ;
+[12:5] c
+[12:7] =
+[12:9] gcd
+[12:12] (
+[12:13] a
+[12:14] ,
+[12:16] b
+[12:17] )
+[12:18] ;
+[13:5] print
+[13:10] (
+[13:11] c
+[13:12] )
+[13:13] ;
+[14:5] return
+[14:12] 0
+[14:13] ;
+[15:1] }
+[16:1] int
+[16:5] gcd
+[16:8] (
+[16:9] int
+[16:13] x
+[16:14] ,
+[16:16] int
+[16:20] y
+[16:21] )
+[17:1] {
+[18:5] if
+[18:7] (
+[18:8] y
+[18:10] ==
+[18:13] 0
+[18:14] )
+[19:5] {
+[20:9] return
+[20:16] x
+[20:17] ;
+[21:5] }
+[22:5] else
+[23:5] {
+[24:9] return
+[24:16] gcd
+[24:19] (
+[24:20] y
+[24:21] ,
+[24:23] x
+[24:24] -
+[24:25] x
+[24:26] /
+[24:27] y
+[24:28] *
+[24:29] y
+[24:30] )
+[24:31] ;
+[25:5] }
+[26:5] return
+[26:12] 0
+[26:13] ;
+[27:1] }
+[27:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function gcd:
+   1:   param _p0
+   2:   param _p1
+end function gcd
+function main:
+   5:   param _p2
+   6:   t0 = call input, 0
+   7:   a = t0
+   8:   t1 = call input, 0
+   9:   b = t1
+  10:   param a
+  11:   param b
+  12:   t2 = call gcd, 2
+  13:   c = t2
+  14:   print c
+  15:   return 0
+end function main
+function gcd:
+  18:   param x
+  19:   param y
+  20:   t3 = y EQ 0
+  21:   if t3 goto then_0 else goto else_1
+then_0:
+  23:   return x
+  24:   goto endif_2
+else_1:
+  26:   t4 = x DIV y
+  27:   t5 = t4 MUL y
+  28:   t6 = x SUB t5
+  29:   param y
+  30:   param t6
+  31:   t7 = call gcd, 2
+  32:   return t7
+endif_2:
+  34:   return 0
+end function gcd
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, gcd, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (PARAM, _p1, _, _)
+(3) (FUNC_END, gcd, _, _)
+(4) (FUNC_BEGIN, main, _, _)
+(5) (PARAM, _p2, _, _)
+(6) (CALL, input, 0, t0)
+(7) (ASSIGN, t0, _, a)
+(8) (CALL, input, 0, t1)
+(9) (ASSIGN, t1, _, b)
+(10) (PARAM, a, _, _)
+(11) (PARAM, b, _, _)
+(12) (CALL, gcd, 2, t2)
+(13) (ASSIGN, t2, _, c)
+(14) (PRINT, c, _, _)
+(15) (RETURN, 0, _, _)
+(16) (FUNC_END, main, _, _)
+(17) (FUNC_BEGIN, gcd, _, _)
+(18) (PARAM, x, _, _)
+(19) (PARAM, y, _, _)
+(20) (EQ, y, 0, t3)
+(21) (CJUMP, t3, then_0, else_1)
+(22) (LABEL, then_0, _, _)
+(23) (RETURN, x, _, _)
+(24) (JUMP, endif_2, _, _)
+(25) (LABEL, else_1, _, _)
+(26) (DIV, x, y, t4)
+(27) (MUL, t4, y, t5)
+(28) (SUB, x, t5, t6)
+(29) (PARAM, y, _, _)
+(30) (PARAM, t6, _, _)
+(31) (CALL, gcd, 2, t7)
+(32) (RETURN, t7, _, _)
+(33) (LABEL, endif_2, _, _)
+(34) (RETURN, 0, _, _)
+(35) (FUNC_END, gcd, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main(i32 %p_0) {
+entry:
+  %_v__p2 = alloca i32
+  store i32 %p_0, ptr %_v__p2
+  %_v_input = alloca i32
+  %_v_a = alloca i32
+  %_v_b = alloca i32
+  %_v_gcd = alloca i32
+  %_v_c = alloca i32
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_a
+  %_input_1 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_1)
+  %t1 = load i32, ptr %_input_1
+  store i32 %t1, ptr %_v_b
+  %v3 = load i32, ptr %_v_a
+  %v4 = load i32, ptr %_v_b
+  %t2 = call i32 @gcd(i32 %v3, i32 %v4)
+  store i32 %t2, ptr %_v_c
+  %v5 = load i32, ptr %_v_c
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v5)
+  ret i32 0
+}
+
+define i32 @gcd(i32 %p_0, i32 %p_1) {
+entry:
+  %_v_x = alloca i32
+  store i32 %p_0, ptr %_v_x
+  %_v_y = alloca i32
+  store i32 %p_1, ptr %_v_y
+  %_v_gcd = alloca i32
+  %v1 = load i32, ptr %_v_y
+  %cmp1 = icmp eq i32 %v1, 0
+  %t3 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t3, 0
+  br i1 %cmp2, label %then_0, label %else_1
+then_0:
+  %v2 = load i32, ptr %_v_x
+  ret i32 %v2
+  br label %endif_2
+else_1:
+  %v3 = load i32, ptr %_v_x
+  %v4 = load i32, ptr %_v_y
+  %t4 = sdiv i32 %v3, %v4
+  %v5 = load i32, ptr %_v_y
+  %t5 = mul i32 %t4, %v5
+  %v6 = load i32, ptr %_v_x
+  %t6 = sub i32 %v6, %t5
+  %t7 = call i32 @gcd(i32 %t6)
+  ret i32 %t7
+endif_2:
+  ret i32 0
+}

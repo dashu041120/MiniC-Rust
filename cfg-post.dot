@@ -1,0 +1,20 @@
+digraph CFG {
+  bgcolor="#0f172a";
+  fontcolor="#e2e8f0";
+  node [shape=box, style=filled, fillcolor="#1e293b", color="#475569", fontcolor="#e2e8f0", fontname="JetBrains Mono"];
+  edge [color="#64748b", fontcolor="#94a3b8", fontname="JetBrains Mono"];
+  "b1" [label="b1:\l0: (LT, i, 10, t8)\l1: (CJUMP, t8, b5, b3)"];
+  "b2" [label="b2:\l0: (SUB, n, 1, t1)\l1: (PARAM, t1, _, _)\l2: (CALL, fib, 1, t2)\l3: (SUB, n, 2, t3)\l4: (PARAM, t3, _, _)\l5: (CALL, fib, 1, t4)\l6: (ADD, t2, t4, t5)\l7: (RETURN, t5, _, _)"];
+  "b3" [label="b3:\l0: (RETURN, 0, _, _)"];
+  "b4" [label="b4:\l0: (PARAM, n, _, _)\l1: (LE, n, 1, t0)\l2: (CJUMP, t0, b7, b2)"];
+  "b5" [label="b5:\l0: (PARAM, i, _, _)\l1: (CALL, fib, 1, t6)\l2: (PRINT, t6, _, _)\l3: (ADD, i, 1, t7)\l4: (ASSIGN, t7, _, i)"];
+  "b6" [label="b6:\l0: (ASSIGN, 0, _, i)\l1: (JUMP, b1, _, _)"];
+  "b7" [label="b7:\l0: (RETURN, n, _, _)"];
+  "b1" -> "b5" [label="T"];
+  "b1" -> "b3" [label="F"];
+  "b4" -> "b7" [label="T"];
+  "b4" -> "b2" [label="F"];
+  "b5" -> "b1";
+  "b6" -> "b1";
+}
+

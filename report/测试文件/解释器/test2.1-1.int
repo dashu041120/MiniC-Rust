@@ -1,0 +1,130 @@
+===== test2.1-1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[3:1] main
+[3:5] (
+[3:6] )
+[4:1] {
+[5:3] int
+[5:7] i
+[5:8] ,
+[5:9] factor
+[5:15] ,
+[5:16] n
+[5:17] ;
+[6:3] i
+[6:4] =
+[6:5] 0
+[6:6] ;
+[7:3] n
+[7:4] =
+[7:5] read
+[7:9] (
+[7:10] )
+[7:11] ;
+[8:3] if
+[8:5] (
+[8:6] n
+[8:7] <
+[8:8] 1
+[8:9] )
+[8:15] {
+[9:7] factor
+[9:13] =
+[9:14] 0
+[9:15] ;
+[10:5] }
+[11:3] else
+[11:8] {
+[12:5] factor
+[12:11] =
+[12:12] 1
+[12:13] ;
+[13:3] }
+[14:3] while
+[14:8] (
+[14:9] i
+[14:10] <
+[14:11] n
+[14:12] )
+[15:5] {
+[16:7] i
+[16:8] =
+[16:9] i
+[16:10] +
+[16:11] 1
+[16:12] ;
+[17:7] factor
+[17:13] =
+[17:14] factor
+[17:20] *
+[17:21] i
+[17:22] ;
+[18:5] }
+[19:3] write
+[19:8] (
+[19:9] factor
+[19:15] )
+[19:16] ;
+[20:1] }
+[21:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   i = 0
+   2:   t0 = call read, 0
+   3:   n = t0
+   4:   t1 = n LT 1
+   5:   if t1 goto then_0 else goto else_1
+then_0:
+   7:   factor = 0
+   8:   goto endif_2
+else_1:
+  10:   factor = 1
+endif_2:
+  12:   goto cond_5
+loop_3:
+  14:   t2 = i ADD 1
+  15:   i = t2
+  16:   t3 = factor MUL i
+  17:   factor = t3
+cond_5:
+  19:   t4 = i LT n
+  20:   if t4 goto loop_3 else goto endwhile_4
+endwhile_4:
+  22:   param factor
+  23:   t5 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 0, _, i)
+(2) (CALL, read, 0, t0)
+(3) (ASSIGN, t0, _, n)
+(4) (LT, n, 1, t1)
+(5) (CJUMP, t1, then_0, else_1)
+(6) (LABEL, then_0, _, _)
+(7) (ASSIGN, 0, _, factor)
+(8) (JUMP, endif_2, _, _)
+(9) (LABEL, else_1, _, _)
+(10) (ASSIGN, 1, _, factor)
+(11) (LABEL, endif_2, _, _)
+(12) (JUMP, cond_5, _, _)
+(13) (LABEL, loop_3, _, _)
+(14) (ADD, i, 1, t2)
+(15) (ASSIGN, t2, _, i)
+(16) (MUL, factor, i, t3)
+(17) (ASSIGN, t3, _, factor)
+(18) (LABEL, cond_5, _, _)
+(19) (LT, i, n, t4)
+(20) (CJUMP, t4, loop_3, endwhile_4)
+(21) (LABEL, endwhile_4, _, _)
+(22) (PARAM, factor, _, _)
+(23) (CALL, write, 1, t5)
+(24) (FUNC_END, main, _, _)

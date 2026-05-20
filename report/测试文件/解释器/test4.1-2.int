@@ -1,0 +1,144 @@
+===== test4.1-2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] seq
+[2:8] (
+[2:9] int
+[2:12] )
+[2:13] ;
+[3:1] main
+[3:5] (
+[3:6] )
+[4:1] {
+[5:4] int
+[5:8] n
+[5:9] ;
+[6:4] n
+[6:5] =
+[6:6] read
+[6:10] (
+[6:11] )
+[6:12] ;
+[7:4] write
+[7:9] (
+[7:10] seq
+[7:13] (
+[7:14] n
+[7:15] )
+[7:16] )
+[7:17] ;
+[8:1] }
+[10:1] int
+[10:5] seq
+[10:8] (
+[10:9] int
+[10:13] m
+[10:14] )
+[10:16] {
+[11:3] int
+[11:7] i
+[11:8] ,
+[11:9] fa
+[11:11] ;
+[12:3] i
+[12:4] =
+[12:5] 0
+[12:6] ;
+[13:3] if
+[13:5] (
+[13:6] m
+[13:7] <=
+[13:9] 1
+[13:10] )
+[14:5] {
+[15:2] fa
+[15:4] =
+[15:5] 1
+[15:6] ;
+[16:6] }
+[17:4] else
+[17:8] {
+[18:10] fa
+[18:12] =
+[18:13] m
+[18:14] +
+[18:15] seq
+[18:18] (
+[18:19] m
+[18:20] -
+[18:21] 1
+[18:22] )
+[18:23] ;
+[19:6] }
+[20:4] return
+[20:11] fa
+[20:13] ;
+[21:1] }
+[23:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function seq:
+   1:   param _p0
+end function seq
+function main:
+   4:   t0 = call read, 0
+   5:   n = t0
+   6:   param n
+   7:   t1 = call seq, 1
+   8:   param t1
+   9:   t2 = call write, 1
+end function main
+function seq:
+  12:   param m
+  13:   i = 0
+  14:   t3 = m LE 1
+  15:   if t3 goto then_0 else goto else_1
+then_0:
+  17:   fa = 1
+  18:   goto endif_2
+else_1:
+  20:   t4 = m SUB 1
+  21:   param t4
+  22:   t5 = call seq, 1
+  23:   t6 = m ADD t5
+  24:   fa = t6
+endif_2:
+  26:   return fa
+end function seq
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, seq, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (FUNC_END, seq, _, _)
+(3) (FUNC_BEGIN, main, _, _)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, n)
+(6) (PARAM, n, _, _)
+(7) (CALL, seq, 1, t1)
+(8) (PARAM, t1, _, _)
+(9) (CALL, write, 1, t2)
+(10) (FUNC_END, main, _, _)
+(11) (FUNC_BEGIN, seq, _, _)
+(12) (PARAM, m, _, _)
+(13) (ASSIGN, 0, _, i)
+(14) (LE, m, 1, t3)
+(15) (CJUMP, t3, then_0, else_1)
+(16) (LABEL, then_0, _, _)
+(17) (ASSIGN, 1, _, fa)
+(18) (JUMP, endif_2, _, _)
+(19) (LABEL, else_1, _, _)
+(20) (SUB, m, 1, t4)
+(21) (PARAM, t4, _, _)
+(22) (CALL, seq, 1, t5)
+(23) (ADD, m, t5, t6)
+(24) (ASSIGN, t6, _, fa)
+(25) (LABEL, endif_2, _, _)
+(26) (RETURN, fa, _, _)
+(27) (FUNC_END, seq, _, _)

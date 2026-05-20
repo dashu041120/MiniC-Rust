@@ -1,0 +1,115 @@
+===== test1.1-1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] main
+[2:5] (
+[2:6] )
+[2:8] {
+[3:8] int
+[3:12] x
+[3:14] =
+[3:16] -
+[3:17] 1
+[3:18] ;
+[4:8] if
+[4:11] (
+[4:12] x
+[4:14] >=
+[4:17] 0
+[4:18] )
+[5:3] x
+[5:5] =
+[5:7] x
+[5:8] ;
+[6:8] else
+[7:3] x
+[7:5] =
+[7:7] -
+[7:8] x
+[7:9] ;
+[8:8] write
+[8:13] (
+[8:14] x
+[8:15] )
+[8:16] ;
+[9:1] }
+[11:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   t0 = NEG 1
+   2:   x = t0
+   3:   t1 = x GE 0
+   4:   if t1 goto then_0 else goto else_1
+then_0:
+   6:   x = x
+   7:   goto endif_2
+else_1:
+   9:   t2 = NEG x
+  10:   x = t2
+endif_2:
+  12:   param x
+  13:   t3 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (NEG, 1, _, t0)
+(2) (ASSIGN, t0, _, x)
+(3) (GE, x, 0, t1)
+(4) (CJUMP, t1, then_0, else_1)
+(5) (LABEL, then_0, _, _)
+(6) (ASSIGN, x, _, x)
+(7) (JUMP, endif_2, _, _)
+(8) (LABEL, else_1, _, _)
+(9) (NEG, x, _, t2)
+(10) (ASSIGN, t2, _, x)
+(11) (LABEL, endif_2, _, _)
+(12) (PARAM, x, _, _)
+(13) (CALL, write, 1, t3)
+(14) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_x = alloca i32
+  %_v_write = alloca i32
+  %t0 = sub i32 0, 1
+  store i32 %t0, ptr %_v_x
+  %v1 = load i32, ptr %_v_x
+  %cmp1 = icmp sge i32 %v1, 0
+  %t1 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t1, 0
+  br i1 %cmp2, label %then_0, label %else_1
+then_0:
+  %v2 = load i32, ptr %_v_x
+  store i32 %v2, ptr %_v_x
+  br label %endif_2
+else_1:
+  %v3 = load i32, ptr %_v_x
+  %t2 = sub i32 0, %v3
+  store i32 %t2, ptr %_v_x
+  br label %endif_2
+endif_2:
+  %v4 = load i32, ptr %_v_x
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v4)
+  %t3 = add i32 0, 0
+  ret i32 0
+}

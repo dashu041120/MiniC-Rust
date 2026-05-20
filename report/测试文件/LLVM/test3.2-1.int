@@ -1,0 +1,157 @@
+===== test3.2-1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] abs
+[2:8] (
+[2:9] int
+[2:12] )
+[2:13] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[4:7] {
+[5:3] int
+[5:7] x
+[5:9] =
+[5:11] -
+[5:12] 10
+[5:14] ,
+[5:16] y
+[5:17] ;
+[6:3] y
+[6:5] =
+[6:7] abs
+[6:10] (
+[6:11] x
+[6:12] )
+[6:13] ;
+[7:3] write
+[7:8] (
+[7:9] y
+[7:10] )
+[7:11] ;
+[8:1] }
+[10:1] int
+[10:5] abs
+[10:8] (
+[10:9] int
+[10:13] x
+[10:14] )
+[10:16] {
+[11:3] if
+[11:6] (
+[11:7] x
+[11:9] <=
+[11:12] 0
+[11:13] )
+[11:15] return
+[11:22] -
+[11:23] x
+[11:24] ;
+[12:3] return
+[12:10] x
+[12:11] ;
+[13:1] }
+[14:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function abs:
+   1:   param _p0
+end function abs
+function main:
+   4:   t0 = NEG 10
+   5:   x = t0
+   6:   param x
+   7:   t1 = call abs, 1
+   8:   y = t1
+   9:   param y
+  10:   t2 = call write, 1
+end function main
+function abs:
+  13:   param x
+  14:   t3 = x LE 0
+  15:   if t3 goto then_0 else goto endif_2
+then_0:
+  17:   t4 = NEG x
+  18:   return t4
+endif_2:
+  20:   return x
+end function abs
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, abs, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (FUNC_END, abs, _, _)
+(3) (FUNC_BEGIN, main, _, _)
+(4) (NEG, 10, _, t0)
+(5) (ASSIGN, t0, _, x)
+(6) (PARAM, x, _, _)
+(7) (CALL, abs, 1, t1)
+(8) (ASSIGN, t1, _, y)
+(9) (PARAM, y, _, _)
+(10) (CALL, write, 1, t2)
+(11) (FUNC_END, main, _, _)
+(12) (FUNC_BEGIN, abs, _, _)
+(13) (PARAM, x, _, _)
+(14) (LE, x, 0, t3)
+(15) (CJUMP, t3, then_0, endif_2)
+(16) (LABEL, then_0, _, _)
+(17) (NEG, x, _, t4)
+(18) (RETURN, t4, _, _)
+(19) (LABEL, endif_2, _, _)
+(20) (RETURN, x, _, _)
+(21) (FUNC_END, abs, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_x = alloca i32
+  %_v_abs = alloca i32
+  %_v_y = alloca i32
+  %_v_write = alloca i32
+  %t0 = sub i32 0, 10
+  store i32 %t0, ptr %_v_x
+  %v1 = load i32, ptr %_v_x
+  %t1 = call i32 @abs(i32 %v1)
+  store i32 %t1, ptr %_v_y
+  %v2 = load i32, ptr %_v_y
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v2)
+  %t2 = add i32 0, 0
+  ret i32 0
+}
+
+define i32 @abs(i32 %p_0) {
+entry:
+  %_v_x = alloca i32
+  store i32 %p_0, ptr %_v_x
+  %v1 = load i32, ptr %_v_x
+  %cmp1 = icmp sle i32 %v1, 0
+  %t3 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t3, 0
+  br i1 %cmp2, label %then_0, label %endif_2
+then_0:
+  %v2 = load i32, ptr %_v_x
+  %t4 = sub i32 0, %v2
+  ret i32 %t4
+endif_2:
+  %v3 = load i32, ptr %_v_x
+  ret i32 %v3
+}

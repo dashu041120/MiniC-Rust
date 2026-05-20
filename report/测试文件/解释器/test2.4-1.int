@@ -1,0 +1,209 @@
+===== test2.4-1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] void
+[2:6] main
+[2:10] (
+[2:11] )
+[3:1] {
+[4:2] int
+[4:6] n
+[4:7] =
+[4:8] 0
+[4:9] ,
+[4:10] j
+[4:11] =
+[4:12] 0
+[4:13] ,
+[4:14] i
+[4:15] =
+[4:16] 0
+[4:17] ;
+[5:2] n
+[5:4] =
+[5:6] read
+[5:10] (
+[5:11] )
+[5:12] ;
+[6:2] for
+[6:5] (
+[6:6] i
+[6:7] =
+[6:8] 0
+[6:9] ;
+[6:10] i
+[6:11] <
+[6:12] n
+[6:13] ;
+[6:14] i
+[6:15] =
+[6:16] i
+[6:17] +
+[6:18] 1
+[6:19] )
+[7:2] {
+[8:3] for
+[8:6] (
+[8:7] j
+[8:8] =
+[8:9] 0
+[8:10] ;
+[8:11] j
+[8:12] <
+[8:13] n
+[8:14] -
+[8:15] i
+[8:16] -
+[8:17] 1
+[8:18] ;
+[8:19] j
+[8:20] =
+[8:21] j
+[8:22] +
+[8:23] 1
+[8:24] )
+[9:3] {
+[10:4] write
+[10:9] (
+[10:10] " "
+[10:13] )
+[10:14] ;
+[11:3] }
+[12:3] for
+[12:6] (
+[12:7] j
+[12:8] =
+[12:9] 0
+[12:10] ;
+[12:11] j
+[12:12] <
+[12:13] i
+[12:14] +
+[12:15] 1
+[12:16] ;
+[12:17] j
+[12:18] =
+[12:19] j
+[12:20] +
+[12:21] 1
+[12:22] )
+[13:3] {
+[14:4] write
+[14:9] (
+[14:10] "* "
+[14:14] )
+[14:15] ;
+[15:3] }
+[16:3] write
+[16:8] (
+[16:9] "
+"
+[16:13] )
+[16:14] ;
+[17:2] }
+[18:1] }
+[18:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   n = 0
+   2:   j = 0
+   3:   i = 0
+   4:   t0 = call read, 0
+   5:   n = t0
+   6:   i = 0
+   7:   goto forcond_2
+for_0:
+   9:   j = 0
+  10:   goto forcond_6
+for_4:
+  12:   param " "
+  13:   t1 = call write, 1
+forupdate_7:
+  15:   t2 = j ADD 1
+  16:   j = t2
+forcond_6:
+  18:   t3 = n SUB i
+  19:   t4 = t3 SUB 1
+  20:   t5 = j LT t4
+  21:   if t5 goto for_4 else goto endfor_5
+endfor_5:
+  23:   j = 0
+  24:   goto forcond_10
+for_8:
+  26:   param "* "
+  27:   t6 = call write, 1
+forupdate_11:
+  29:   t7 = j ADD 1
+  30:   j = t7
+forcond_10:
+  32:   t8 = i ADD 1
+  33:   t9 = j LT t8
+  34:   if t9 goto for_8 else goto endfor_9
+endfor_9:
+  36:   param "
+"
+  37:   t10 = call write, 1
+forupdate_3:
+  39:   t11 = i ADD 1
+  40:   i = t11
+forcond_2:
+  42:   t12 = i LT n
+  43:   if t12 goto for_0 else goto endfor_1
+endfor_1:
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 0, _, n)
+(2) (ASSIGN, 0, _, j)
+(3) (ASSIGN, 0, _, i)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, n)
+(6) (ASSIGN, 0, _, i)
+(7) (JUMP, forcond_2, _, _)
+(8) (LABEL, for_0, _, _)
+(9) (ASSIGN, 0, _, j)
+(10) (JUMP, forcond_6, _, _)
+(11) (LABEL, for_4, _, _)
+(12) (PARAM, " ", _, _)
+(13) (CALL, write, 1, t1)
+(14) (LABEL, forupdate_7, _, _)
+(15) (ADD, j, 1, t2)
+(16) (ASSIGN, t2, _, j)
+(17) (LABEL, forcond_6, _, _)
+(18) (SUB, n, i, t3)
+(19) (SUB, t3, 1, t4)
+(20) (LT, j, t4, t5)
+(21) (CJUMP, t5, for_4, endfor_5)
+(22) (LABEL, endfor_5, _, _)
+(23) (ASSIGN, 0, _, j)
+(24) (JUMP, forcond_10, _, _)
+(25) (LABEL, for_8, _, _)
+(26) (PARAM, "* ", _, _)
+(27) (CALL, write, 1, t6)
+(28) (LABEL, forupdate_11, _, _)
+(29) (ADD, j, 1, t7)
+(30) (ASSIGN, t7, _, j)
+(31) (LABEL, forcond_10, _, _)
+(32) (ADD, i, 1, t8)
+(33) (LT, j, t8, t9)
+(34) (CJUMP, t9, for_8, endfor_9)
+(35) (LABEL, endfor_9, _, _)
+(36) (PARAM, "
+", _, _)
+(37) (CALL, write, 1, t10)
+(38) (LABEL, forupdate_3, _, _)
+(39) (ADD, i, 1, t11)
+(40) (ASSIGN, t11, _, i)
+(41) (LABEL, forcond_2, _, _)
+(42) (LT, i, n, t12)
+(43) (CJUMP, t12, for_0, endfor_1)
+(44) (LABEL, endfor_1, _, _)
+(45) (FUNC_END, main, _, _)

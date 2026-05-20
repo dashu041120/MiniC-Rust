@@ -1,0 +1,10 @@
+
+main()
+{
+   int m,k,result;
+   result = 666;
+   m = read();
+   k = read();
+   if(m < k || m != 0 &&k == 1)
+        write(result);
+}

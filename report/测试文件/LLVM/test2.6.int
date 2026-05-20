@@ -1,0 +1,298 @@
+===== test2.6 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] read
+[2:9] (
+[2:10] )
+[2:11] ;
+[3:1] void
+[3:6] write
+[3:11] (
+[3:12] int
+[3:15] )
+[3:16] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[5:1] {
+[6:5] int
+[6:9] a
+[6:10] ;
+[7:5] while
+[7:11] (
+[7:12] 1
+[7:13] )
+[8:5] {
+[9:9] write
+[9:14] (
+[9:15] "请输入选择(1:break,2:continue,3:exit):
+"
+[9:52] )
+[9:53] ;
+[10:9] a
+[10:11] =
+[10:13] read
+[10:17] (
+[10:18] )
+[10:19] ;
+[11:9] if
+[11:12] (
+[11:13] a
+[11:15] ==
+[11:18] 1
+[11:20] ||
+[11:23] a
+[11:25] ==
+[11:28] 2
+[11:29] )
+[12:9] {
+[13:13] do
+[14:13] {
+[15:17] write
+[15:22] (
+[15:23] "循环内
+"
+[15:30] )
+[15:31] ;
+[16:17] if
+[16:20] (
+[16:21] a
+[16:23] ==
+[16:26] 1
+[16:27] )
+[17:21] break
+[17:26] ;
+[18:17] if
+[18:20] (
+[18:21] a
+[18:23] ==
+[18:26] 2
+[18:27] )
+[19:17] {
+[20:21] a
+[20:23] =
+[20:25] a
+[20:27] -
+[20:29] 1
+[20:30] ;
+[21:21] continue
+[21:29] ;
+[22:17] }
+[23:13] }
+[23:15] while
+[23:21] (
+[23:22] 1
+[23:23] )
+[23:24] ;
+[24:13] write
+[24:18] (
+[24:19] "循环外
+"
+[24:26] )
+[24:27] ;
+[25:9] }
+[26:9] else
+[27:13] break
+[27:18] ;
+[28:5] }
+[29:1] }
+[67:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function read:
+end function read
+function write:
+   3:   param _p0
+end function write
+function main:
+   6:   goto cond_2
+loop_0:
+   8:   param "请输入选择(1:break,2:continue,3:exit):
+"
+   9:   t0 = call write, 1
+  10:   t1 = call read, 0
+  11:   a = t1
+  12:   t2 = a EQ 1
+  13:   t3 = a EQ 2
+  14:   t4 = t2 OR t3
+  15:   if t4 goto then_3 else goto else_4
+then_3:
+doloop_6:
+  18:   param "循环内
+"
+  19:   t5 = call write, 1
+  20:   t6 = a EQ 1
+  21:   if t6 goto then_9 else goto endif_11
+then_9:
+  23:   goto enddowhile_7
+endif_11:
+  25:   t7 = a EQ 2
+  26:   if t7 goto then_12 else goto endif_14
+then_12:
+  28:   t8 = a SUB 1
+  29:   a = t8
+  30:   goto docond_8
+endif_14:
+docond_8:
+  33:   if 1 goto doloop_6 else goto enddowhile_7
+enddowhile_7:
+  35:   param "循环外
+"
+  36:   t9 = call write, 1
+  37:   goto endif_5
+else_4:
+  39:   goto endwhile_1
+endif_5:
+cond_2:
+  42:   if 1 goto loop_0 else goto endwhile_1
+endwhile_1:
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, read, _, _)
+(1) (FUNC_END, read, _, _)
+(2) (FUNC_BEGIN, write, _, _)
+(3) (PARAM, _p0, _, _)
+(4) (FUNC_END, write, _, _)
+(5) (FUNC_BEGIN, main, _, _)
+(6) (JUMP, cond_2, _, _)
+(7) (LABEL, loop_0, _, _)
+(8) (PARAM, "请输入选择(1:break,2:continue,3:exit):
+", _, _)
+(9) (CALL, write, 1, t0)
+(10) (CALL, read, 0, t1)
+(11) (ASSIGN, t1, _, a)
+(12) (EQ, a, 1, t2)
+(13) (EQ, a, 2, t3)
+(14) (OR, t2, t3, t4)
+(15) (CJUMP, t4, then_3, else_4)
+(16) (LABEL, then_3, _, _)
+(17) (LABEL, doloop_6, _, _)
+(18) (PARAM, "循环内
+", _, _)
+(19) (CALL, write, 1, t5)
+(20) (EQ, a, 1, t6)
+(21) (CJUMP, t6, then_9, endif_11)
+(22) (LABEL, then_9, _, _)
+(23) (JUMP, enddowhile_7, _, _)
+(24) (LABEL, endif_11, _, _)
+(25) (EQ, a, 2, t7)
+(26) (CJUMP, t7, then_12, endif_14)
+(27) (LABEL, then_12, _, _)
+(28) (SUB, a, 1, t8)
+(29) (ASSIGN, t8, _, a)
+(30) (JUMP, docond_8, _, _)
+(31) (LABEL, endif_14, _, _)
+(32) (LABEL, docond_8, _, _)
+(33) (CJUMP, 1, doloop_6, enddowhile_7)
+(34) (LABEL, enddowhile_7, _, _)
+(35) (PARAM, "循环外
+", _, _)
+(36) (CALL, write, 1, t9)
+(37) (JUMP, endif_5, _, _)
+(38) (LABEL, else_4, _, _)
+(39) (JUMP, endwhile_1, _, _)
+(40) (LABEL, endif_5, _, _)
+(41) (LABEL, cond_2, _, _)
+(42) (CJUMP, 1, loop_0, endwhile_1)
+(43) (LABEL, endwhile_1, _, _)
+(44) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+@.str.5 = private unnamed_addr constant [45 x i8] [i8 232, i8 175, i8 183, i8 232, i8 190, i8 147, i8 229, i8 133, i8 165, i8 233, i8 128, i8 137, i8 230, i8 139, i8 169, i8 40, i8 49, i8 58, i8 98, i8 114, i8 101, i8 97, i8 107, i8 44, i8 50, i8 58, i8 99, i8 111, i8 110, i8 116, i8 105, i8 110, i8 117, i8 101, i8 44, i8 51, i8 58, i8 101, i8 120, i8 105, i8 116, i8 41, i8 58, i8 10, i8 0]
+@.str.6 = private unnamed_addr constant [11 x i8] [i8 229, i8 190, i8 170, i8 231, i8 142, i8 175, i8 229, i8 134, i8 133, i8 10, i8 0]
+@.str.7 = private unnamed_addr constant [11 x i8] [i8 229, i8 190, i8 170, i8 231, i8 142, i8 175, i8 229, i8 164, i8 150, i8 10, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @read() {
+entry:
+  ret i32 0
+}
+
+define i32 @write(i32 %p_0) {
+entry:
+  %_v__p0 = alloca i32
+  store i32 %p_0, ptr %_v__p0
+  ret i32 0
+}
+
+define i32 @main() {
+entry:
+  %_v_write = alloca i32
+  %_v_read = alloca i32
+  %_v_a = alloca i32
+  br label %cond_2
+loop_0:
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.5)
+  %t0 = add i32 0, 0
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t1 = load i32, ptr %_input_0
+  store i32 %t1, ptr %_v_a
+  %v2 = load i32, ptr %_v_a
+  %cmp1 = icmp eq i32 %v2, 1
+  %t2 = zext i1 %cmp1 to i32
+  %v3 = load i32, ptr %_v_a
+  %cmp2 = icmp eq i32 %v3, 2
+  %t3 = zext i1 %cmp2 to i32
+  %t4 = or i32 %t2, %t3
+  %cmp3 = icmp ne i32 %t4, 0
+  br i1 %cmp3, label %then_3, label %else_4
+then_3:
+  br label %doloop_6
+doloop_6:
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.6)
+  %t5 = add i32 0, 0
+  %v4 = load i32, ptr %_v_a
+  %cmp4 = icmp eq i32 %v4, 1
+  %t6 = zext i1 %cmp4 to i32
+  %cmp5 = icmp ne i32 %t6, 0
+  br i1 %cmp5, label %then_9, label %endif_11
+then_9:
+  br label %enddowhile_7
+endif_11:
+  %v5 = load i32, ptr %_v_a
+  %cmp6 = icmp eq i32 %v5, 2
+  %t7 = zext i1 %cmp6 to i32
+  %cmp7 = icmp ne i32 %t7, 0
+  br i1 %cmp7, label %then_12, label %endif_14
+then_12:
+  %v6 = load i32, ptr %_v_a
+  %t8 = sub i32 %v6, 1
+  store i32 %t8, ptr %_v_a
+  br label %docond_8
+endif_14:
+  br label %docond_8
+docond_8:
+  %cmp8 = icmp ne i32 1, 0
+  br i1 %cmp8, label %doloop_6, label %enddowhile_7
+enddowhile_7:
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.7)
+  %t9 = add i32 0, 0
+  br label %endif_5
+else_4:
+  br label %endwhile_1
+endif_5:
+  br label %cond_2
+cond_2:
+  %cmp9 = icmp ne i32 1, 0
+  br i1 %cmp9, label %loop_0, label %endwhile_1
+endwhile_1:
+  ret i32 0
+}

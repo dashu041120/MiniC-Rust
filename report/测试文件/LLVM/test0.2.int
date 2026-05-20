@@ -1,0 +1,174 @@
+===== test0.2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] main
+[2:5] (
+[2:6] )
+[2:8] {
+[3:8] int
+[3:12] x
+[3:14] =
+[3:16] 2
+[3:17] ;
+[4:8] int
+[4:12] y
+[4:14] =
+[4:16] 3
+[4:17] ;
+[5:8] int
+[5:12] a
+[5:13] ,
+[5:15] b
+[5:16] ,
+[5:18] c
+[5:19] ,
+[5:21] d
+[5:22] ;
+[6:8] a
+[6:10] =
+[6:12] x
+[6:14] &&
+[6:17] y
+[6:18] ;
+[7:8] b
+[7:10] =
+[7:12] x
+[7:14] &&
+[7:17] 0
+[7:18] ;
+[8:8] c
+[8:10] =
+[8:12] x
+[8:14] ||
+[8:17] y
+[8:18] ;
+[9:8] d
+[9:10] =
+[9:12] x
+[9:14] ||
+[9:17] 0
+[9:18] ;
+[10:8] write
+[10:13] (
+[10:14] a
+[10:15] )
+[10:16] ;
+[11:8] write
+[11:13] (
+[11:14] b
+[11:15] )
+[11:16] ;
+[12:8] write
+[12:13] (
+[12:14] c
+[12:15] )
+[12:16] ;
+[13:8] write
+[13:13] (
+[13:14] d
+[13:15] )
+[13:16] ;
+[14:8] }
+[14:10] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   x = 2
+   2:   y = 3
+   3:   t0 = x AND y
+   4:   a = t0
+   5:   t1 = x AND 0
+   6:   b = t1
+   7:   t2 = x OR y
+   8:   c = t2
+   9:   t3 = x OR 0
+  10:   d = t3
+  11:   param a
+  12:   t4 = call write, 1
+  13:   param b
+  14:   t5 = call write, 1
+  15:   param c
+  16:   t6 = call write, 1
+  17:   param d
+  18:   t7 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 2, _, x)
+(2) (ASSIGN, 3, _, y)
+(3) (AND, x, y, t0)
+(4) (ASSIGN, t0, _, a)
+(5) (AND, x, 0, t1)
+(6) (ASSIGN, t1, _, b)
+(7) (OR, x, y, t2)
+(8) (ASSIGN, t2, _, c)
+(9) (OR, x, 0, t3)
+(10) (ASSIGN, t3, _, d)
+(11) (PARAM, a, _, _)
+(12) (CALL, write, 1, t4)
+(13) (PARAM, b, _, _)
+(14) (CALL, write, 1, t5)
+(15) (PARAM, c, _, _)
+(16) (CALL, write, 1, t6)
+(17) (PARAM, d, _, _)
+(18) (CALL, write, 1, t7)
+(19) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_x = alloca i32
+  %_v_y = alloca i32
+  %_v_a = alloca i32
+  %_v_b = alloca i32
+  %_v_c = alloca i32
+  %_v_d = alloca i32
+  %_v_write = alloca i32
+  store i32 2, ptr %_v_x
+  store i32 3, ptr %_v_y
+  %v1 = load i32, ptr %_v_x
+  %v2 = load i32, ptr %_v_y
+  %t0 = and i32 %v1, %v2
+  store i32 %t0, ptr %_v_a
+  %v3 = load i32, ptr %_v_x
+  %t1 = and i32 %v3, 0
+  store i32 %t1, ptr %_v_b
+  %v4 = load i32, ptr %_v_x
+  %v5 = load i32, ptr %_v_y
+  %t2 = or i32 %v4, %v5
+  store i32 %t2, ptr %_v_c
+  %v6 = load i32, ptr %_v_x
+  %t3 = or i32 %v6, 0
+  store i32 %t3, ptr %_v_d
+  %v7 = load i32, ptr %_v_a
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v7)
+  %t4 = add i32 0, 0
+  %v8 = load i32, ptr %_v_b
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v8)
+  %t5 = add i32 0, 0
+  %v9 = load i32, ptr %_v_c
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v9)
+  %t6 = add i32 0, 0
+  %v10 = load i32, ptr %_v_d
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v10)
+  %t7 = add i32 0, 0
+  ret i32 0
+}

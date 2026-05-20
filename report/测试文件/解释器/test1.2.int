@@ -1,0 +1,107 @@
+===== test1.2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] main
+[2:5] (
+[2:6] )
+[2:7] {
+[3:3] int
+[3:7] x
+[3:9] =
+[3:11] -
+[3:12] 3
+[3:13] ;
+[4:3] if
+[4:6] (
+[4:7] x
+[4:9] <
+[4:11] 0
+[4:12] )
+[4:14] {
+[5:6] x
+[5:8] =
+[5:10] -
+[5:11] x
+[5:12] ;
+[6:6] }
+[7:3] else
+[7:8] if
+[7:11] (
+[7:12] x
+[7:14] ==
+[7:17] 0
+[7:18] )
+[7:20] {
+[8:13] x
+[8:15] =
+[8:17] x
+[8:18] ;
+[9:10] }
+[10:10] else
+[10:15] {
+[11:15] x
+[11:17] =
+[11:19] x
+[11:20] ;
+[12:11] }
+[13:3] write
+[13:8] (
+[13:9] x
+[13:10] )
+[13:11] ;
+[14:1] }
+[16:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   t0 = NEG 3
+   2:   x = t0
+   3:   t1 = x LT 0
+   4:   if t1 goto then_0 else goto else_1
+then_0:
+   6:   t2 = NEG x
+   7:   x = t2
+   8:   goto endif_2
+else_1:
+  10:   t3 = x EQ 0
+  11:   if t3 goto then_3 else goto else_4
+then_3:
+  13:   x = x
+  14:   goto endif_5
+else_4:
+  16:   x = x
+endif_5:
+endif_2:
+  19:   param x
+  20:   t4 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (NEG, 3, _, t0)
+(2) (ASSIGN, t0, _, x)
+(3) (LT, x, 0, t1)
+(4) (CJUMP, t1, then_0, else_1)
+(5) (LABEL, then_0, _, _)
+(6) (NEG, x, _, t2)
+(7) (ASSIGN, t2, _, x)
+(8) (JUMP, endif_2, _, _)
+(9) (LABEL, else_1, _, _)
+(10) (EQ, x, 0, t3)
+(11) (CJUMP, t3, then_3, else_4)
+(12) (LABEL, then_3, _, _)
+(13) (ASSIGN, x, _, x)
+(14) (JUMP, endif_5, _, _)
+(15) (LABEL, else_4, _, _)
+(16) (ASSIGN, x, _, x)
+(17) (LABEL, endif_5, _, _)
+(18) (LABEL, endif_2, _, _)
+(19) (PARAM, x, _, _)
+(20) (CALL, write, 1, t4)
+(21) (FUNC_END, main, _, _)

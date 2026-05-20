@@ -197,13 +197,10 @@ fn cmd_blocks_post(filename: &str) {
             // 3. Rebuild CFG from optimized IR
             let mut cfg = ir::optimize::Cfg::from_ir(&optimized_ir);
 
-            // 4. Apply DAG-based optimization (CSE within each block)
-            ir::dag::optimize_cfg_with_dag(&mut cfg);
-
-            // 5. Eliminate dead blocks
+            // 4. Eliminate dead blocks
             cfg.eliminate_dead_blocks();
 
-            // 6. Rename blocks to b1, b2, ...
+            // 5. Rename blocks to b1, b2, ...
             cfg.rename_blocks();
 
             print!("{}", cfg.display_blocks());
@@ -234,13 +231,10 @@ fn cmd_cfg_post(filename: &str) {
             // 2. Build CFG from optimized IR
             let mut cfg = ir::optimize::Cfg::from_ir(&optimized_ir);
 
-            // 3. Apply DAG-based optimization (CSE within each block)
-            ir::dag::optimize_cfg_with_dag(&mut cfg);
-
-            // 4. Eliminate dead blocks
+            // 3. Eliminate dead blocks
             cfg.eliminate_dead_blocks();
 
-            // 5. Rename blocks to b1, b2, ...
+            // 4. Rename blocks to b1, b2, ...
             cfg.rename_blocks();
 
             println!("{}", cfg.to_dot());
@@ -442,6 +436,8 @@ fn compile_and_run(source: &str) -> error::Result<Vec<String>> {
     analyzer.analyze(&program)?;
     let mut gen = ir::gen::IrGenerator::new();
     let mut ir_program = gen.generate(&program)?;
+    // Apply safe optimizations only (DAG optimization is skipped because it
+    // can incorrectly reorder side-effect instructions like PARAM/CALL)
     ir::optimize::constant_fold(&mut ir_program);
     ir::optimize::algebraic_simplify(&mut ir_program);
     ir::optimize::constant_fold_cmp(&mut ir_program);

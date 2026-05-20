@@ -1,0 +1,158 @@
+===== test1.1-2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] a
+[2:7] =
+[2:9] 1
+[2:11] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[4:7] {
+[6:5] int
+[6:9] result
+[6:16] ;
+[7:2] int
+[7:6] N
+[7:8] =
+[7:10] read
+[7:14] (
+[7:15] )
+[7:17] ;
+[8:2] int
+[8:6] M
+[8:8] =
+[8:10] read
+[8:14] (
+[8:15] )
+[8:17] ;
+[10:5] if
+[10:8] (
+[10:9] M
+[10:11] >=
+[10:14] N
+[10:15] )
+[10:16] result
+[10:23] =
+[10:25] M
+[10:27] ;
+[11:2] else
+[11:7] result
+[11:14] =
+[11:16] N
+[11:17] ;
+[12:2] a
+[12:4] =
+[12:6] result
+[12:13] +
+[12:15] 100
+[12:19] ;
+[13:2] write
+[13:7] (
+[13:8] a
+[13:9] )
+[13:10] ;
+[15:1] }
+[17:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   a = 1
+   2:   t0 = call read, 0
+   3:   N = t0
+   4:   t1 = call read, 0
+   5:   M = t1
+   6:   t2 = M GE N
+   7:   if t2 goto then_0 else goto else_1
+then_0:
+   9:   result = M
+  10:   goto endif_2
+else_1:
+  12:   result = N
+endif_2:
+  14:   t3 = result ADD 100
+  15:   a = t3
+  16:   param a
+  17:   t4 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 1, _, a)
+(2) (CALL, read, 0, t0)
+(3) (ASSIGN, t0, _, N)
+(4) (CALL, read, 0, t1)
+(5) (ASSIGN, t1, _, M)
+(6) (GE, M, N, t2)
+(7) (CJUMP, t2, then_0, else_1)
+(8) (LABEL, then_0, _, _)
+(9) (ASSIGN, M, _, result)
+(10) (JUMP, endif_2, _, _)
+(11) (LABEL, else_1, _, _)
+(12) (ASSIGN, N, _, result)
+(13) (LABEL, endif_2, _, _)
+(14) (ADD, result, 100, t3)
+(15) (ASSIGN, t3, _, a)
+(16) (PARAM, a, _, _)
+(17) (CALL, write, 1, t4)
+(18) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_a = alloca i32
+  %_v_read = alloca i32
+  %_v_N = alloca i32
+  %_v_M = alloca i32
+  %_v_result = alloca i32
+  %_v_write = alloca i32
+  store i32 1, ptr %_v_a
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_N
+  %_input_1 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_1)
+  %t1 = load i32, ptr %_input_1
+  store i32 %t1, ptr %_v_M
+  %v3 = load i32, ptr %_v_M
+  %v4 = load i32, ptr %_v_N
+  %cmp1 = icmp sge i32 %v3, %v4
+  %t2 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t2, 0
+  br i1 %cmp2, label %then_0, label %else_1
+then_0:
+  %v5 = load i32, ptr %_v_M
+  store i32 %v5, ptr %_v_result
+  br label %endif_2
+else_1:
+  %v6 = load i32, ptr %_v_N
+  store i32 %v6, ptr %_v_result
+  br label %endif_2
+endif_2:
+  %v7 = load i32, ptr %_v_result
+  %t3 = add i32 %v7, 100
+  store i32 %t3, ptr %_v_a
+  %v8 = load i32, ptr %_v_a
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v8)
+  %t4 = add i32 0, 0
+  ret i32 0
+}

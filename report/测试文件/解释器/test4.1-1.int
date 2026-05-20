@@ -1,0 +1,136 @@
+===== test4.1-1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[4:1] int
+[4:5] factor
+[4:11] (
+[4:12] int
+[4:15] )
+[4:16] ;
+[5:1] main
+[5:5] (
+[5:6] )
+[6:1] {
+[7:3] int
+[7:7] n
+[7:8] ;
+[8:3] n
+[8:4] =
+[8:5] read
+[8:9] (
+[8:10] )
+[8:11] ;
+[9:3] write
+[9:8] (
+[9:9] factor
+[9:15] (
+[9:16] n
+[9:17] )
+[9:18] )
+[9:19] ;
+[10:1] }
+[12:1] int
+[12:5] factor
+[12:11] (
+[12:12] int
+[12:16] m
+[12:17] )
+[12:19] {
+[13:3] int
+[13:7] fa
+[13:9] ;
+[14:3] if
+[14:5] (
+[14:6] m
+[14:7] <=
+[14:9] 1
+[14:10] )
+[14:12] {
+[15:5] fa
+[15:7] =
+[15:8] 1
+[15:9] ;
+[16:3] }
+[17:3] else
+[17:7] {
+[18:5] fa
+[18:7] =
+[18:8] m
+[18:9] *
+[18:10] factor
+[18:16] (
+[18:17] m
+[18:18] -
+[18:19] 1
+[18:20] )
+[18:21] ;
+[19:3] }
+[20:3] return
+[20:10] fa
+[20:12] ;
+[21:1] }
+[23:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function factor:
+   1:   param _p0
+end function factor
+function main:
+   4:   t0 = call read, 0
+   5:   n = t0
+   6:   param n
+   7:   t1 = call factor, 1
+   8:   param t1
+   9:   t2 = call write, 1
+end function main
+function factor:
+  12:   param m
+  13:   t3 = m LE 1
+  14:   if t3 goto then_0 else goto else_1
+then_0:
+  16:   fa = 1
+  17:   goto endif_2
+else_1:
+  19:   t4 = m SUB 1
+  20:   param t4
+  21:   t5 = call factor, 1
+  22:   t6 = m MUL t5
+  23:   fa = t6
+endif_2:
+  25:   return fa
+end function factor
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, factor, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (FUNC_END, factor, _, _)
+(3) (FUNC_BEGIN, main, _, _)
+(4) (CALL, read, 0, t0)
+(5) (ASSIGN, t0, _, n)
+(6) (PARAM, n, _, _)
+(7) (CALL, factor, 1, t1)
+(8) (PARAM, t1, _, _)
+(9) (CALL, write, 1, t2)
+(10) (FUNC_END, main, _, _)
+(11) (FUNC_BEGIN, factor, _, _)
+(12) (PARAM, m, _, _)
+(13) (LE, m, 1, t3)
+(14) (CJUMP, t3, then_0, else_1)
+(15) (LABEL, then_0, _, _)
+(16) (ASSIGN, 1, _, fa)
+(17) (JUMP, endif_2, _, _)
+(18) (LABEL, else_1, _, _)
+(19) (SUB, m, 1, t4)
+(20) (PARAM, t4, _, _)
+(21) (CALL, factor, 1, t5)
+(22) (MUL, m, t5, t6)
+(23) (ASSIGN, t6, _, fa)
+(24) (LABEL, endif_2, _, _)
+(25) (RETURN, fa, _, _)
+(26) (FUNC_END, factor, _, _)

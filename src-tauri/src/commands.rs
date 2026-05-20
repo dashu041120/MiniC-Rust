@@ -32,7 +32,12 @@ fn project_root() -> PathBuf {
 
 fn find_compiler() -> Option<PathBuf> {
     let root = project_root();
+    let exe = std::env::current_exe().unwrap_or_default();
+    let exe_dir = exe.parent().unwrap_or(Path::new("."));
+    
     let candidates = [
+        exe_dir.join("minic"),
+        exe_dir.join("minic.exe"),
         root.join("target").join("release").join("minic"),
         root.join("target").join("debug").join("minic"),
     ];

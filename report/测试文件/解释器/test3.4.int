@@ -1,0 +1,216 @@
+===== test3.4 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] a
+[2:7] =
+[2:9] 1
+[2:11] ;
+[4:1] int
+[4:5] sum
+[4:8] (
+[4:9] int
+[4:12] ,
+[4:13] int
+[4:16] )
+[4:17] ;
+[5:1] int
+[5:5] max
+[5:8] (
+[5:9] int
+[5:12] ,
+[5:13] int
+[5:16] )
+[5:17] ;
+[6:1] main
+[6:5] (
+[6:6] )
+[6:7] {
+[8:5] int
+[8:9] N
+[8:11] =
+[8:13] read
+[8:17] (
+[8:18] )
+[8:20] ;
+[9:5] int
+[9:9] M
+[9:11] =
+[9:13] read
+[9:17] (
+[9:18] )
+[9:20] ;
+[10:5] a
+[10:7] =
+[10:9] sum
+[10:12] (
+[10:13] max
+[10:16] (
+[10:17] M
+[10:18] ,
+[10:19] N
+[10:20] )
+[10:21] ,
+[10:22] 100
+[10:25] )
+[10:27] ;
+[11:5] write
+[11:10] (
+[11:11] a
+[11:12] )
+[11:13] ;
+[13:1] }
+[15:1] int
+[15:5] sum
+[15:8] (
+[15:9] int
+[15:13] sum_x
+[15:18] ,
+[15:19] int
+[15:23] sum_y
+[15:28] )
+[15:29] {
+[17:5] int
+[17:9] result
+[17:16] ;
+[18:5] result
+[18:12] =
+[18:14] sum_x
+[18:20] +
+[18:22] sum_y
+[18:28] ;
+[20:5] return
+[20:12] result
+[20:19] ;
+[22:1] }
+[24:1] int
+[24:5] max
+[24:8] (
+[24:9] int
+[24:13] m_x
+[24:16] ,
+[24:17] int
+[24:21] m_y
+[24:24] )
+[24:25] {
+[26:5] int
+[26:9] result
+[26:16] ;
+[27:5] if
+[27:8] (
+[27:9] m_x
+[27:13] >=
+[27:16] m_y
+[27:19] )
+[27:20] result
+[27:27] =
+[27:29] m_x
+[27:33] ;
+[28:2] else
+[28:7] result
+[28:14] =
+[28:16] m_y
+[28:19] ;
+[29:5] return
+[29:12] result
+[29:19] ;
+[31:1] }
+[31:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function sum:
+   1:   param _p0
+   2:   param _p1
+end function sum
+function max:
+   5:   param _p2
+   6:   param _p3
+end function max
+function main:
+   9:   a = 1
+  10:   t0 = call read, 0
+  11:   N = t0
+  12:   t1 = call read, 0
+  13:   M = t1
+  14:   param M
+  15:   param N
+  16:   t2 = call max, 2
+  17:   param t2
+  18:   param 100
+  19:   t3 = call sum, 2
+  20:   a = t3
+  21:   param a
+  22:   t4 = call write, 1
+end function main
+function sum:
+  25:   param sum_x
+  26:   param sum_y
+  27:   t5 = sum_x ADD sum_y
+  28:   result = t5
+  29:   return result
+end function sum
+function max:
+  32:   param m_x
+  33:   param m_y
+  34:   t6 = m_x GE m_y
+  35:   if t6 goto then_0 else goto else_1
+then_0:
+  37:   result = m_x
+  38:   goto endif_2
+else_1:
+  40:   result = m_y
+endif_2:
+  42:   return result
+end function max
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, sum, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (PARAM, _p1, _, _)
+(3) (FUNC_END, sum, _, _)
+(4) (FUNC_BEGIN, max, _, _)
+(5) (PARAM, _p2, _, _)
+(6) (PARAM, _p3, _, _)
+(7) (FUNC_END, max, _, _)
+(8) (FUNC_BEGIN, main, _, _)
+(9) (ASSIGN, 1, _, a)
+(10) (CALL, read, 0, t0)
+(11) (ASSIGN, t0, _, N)
+(12) (CALL, read, 0, t1)
+(13) (ASSIGN, t1, _, M)
+(14) (PARAM, M, _, _)
+(15) (PARAM, N, _, _)
+(16) (CALL, max, 2, t2)
+(17) (PARAM, t2, _, _)
+(18) (PARAM, 100, _, _)
+(19) (CALL, sum, 2, t3)
+(20) (ASSIGN, t3, _, a)
+(21) (PARAM, a, _, _)
+(22) (CALL, write, 1, t4)
+(23) (FUNC_END, main, _, _)
+(24) (FUNC_BEGIN, sum, _, _)
+(25) (PARAM, sum_x, _, _)
+(26) (PARAM, sum_y, _, _)
+(27) (ADD, sum_x, sum_y, t5)
+(28) (ASSIGN, t5, _, result)
+(29) (RETURN, result, _, _)
+(30) (FUNC_END, sum, _, _)
+(31) (FUNC_BEGIN, max, _, _)
+(32) (PARAM, m_x, _, _)
+(33) (PARAM, m_y, _, _)
+(34) (GE, m_x, m_y, t6)
+(35) (CJUMP, t6, then_0, else_1)
+(36) (LABEL, then_0, _, _)
+(37) (ASSIGN, m_x, _, result)
+(38) (JUMP, endif_2, _, _)
+(39) (LABEL, else_1, _, _)
+(40) (ASSIGN, m_y, _, result)
+(41) (LABEL, endif_2, _, _)
+(42) (RETURN, result, _, _)
+(43) (FUNC_END, max, _, _)

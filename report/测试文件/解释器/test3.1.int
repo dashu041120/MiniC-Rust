@@ -1,0 +1,47 @@
+===== test3.1 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] void
+[2:6] f
+[2:7] (
+[2:8] )
+[2:9] ;
+[4:1] main
+[4:5] (
+[4:6] )
+[4:7] {
+[5:3] f
+[5:4] (
+[5:5] )
+[5:6] ;
+[6:1] }
+[8:1] f
+[8:2] (
+[8:3] )
+[8:4] {
+[8:5] }
+[9:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function f:
+end function f
+function main:
+   3:   t0 = call f, 0
+end function main
+function f:
+end function f
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, f, _, _)
+(1) (FUNC_END, f, _, _)
+(2) (FUNC_BEGIN, main, _, _)
+(3) (CALL, f, 0, t0)
+(4) (FUNC_END, main, _, _)
+(5) (FUNC_BEGIN, f, _, _)
+(6) (FUNC_END, f, _, _)

@@ -54,6 +54,7 @@ pub struct Interpreter {
     params: Vec<RuntimeValue>,
     func_table: HashMap<String, usize>,
     in_function: bool,
+    halted: bool,
 }
 
 impl Interpreter {
@@ -79,6 +80,7 @@ impl Interpreter {
             params: Vec::new(),
             func_table,
             in_function: false,
+            halted: false,
         }
     }
 
@@ -141,9 +143,10 @@ impl Interpreter {
             self.pc = main_pc;
         }
 
+        self.halted = false;
         let max_steps = 100000;
         let mut steps = 0;
-        while self.pc < self.program.instructions.len() && steps < max_steps {
+        while self.pc < self.program.instructions.len() && steps < max_steps && !self.halted {
             self.execute_instruction()?;
             steps += 1;
         }
@@ -166,6 +169,7 @@ impl Interpreter {
         self.current_line.clear();
         self.trace.clear();
         self.params.clear();
+        self.halted = false;
 
         if let Some(&main_pc) = self.func_table.get("main") {
             self.pc = main_pc;
@@ -173,7 +177,7 @@ impl Interpreter {
 
         let max_steps = 100000;
         let mut steps = 0;
-        while self.pc < self.program.instructions.len() && steps < max_steps {
+        while self.pc < self.program.instructions.len() && steps < max_steps && !self.halted {
             self.execute_instruction()?;
             steps += 1;
         }
@@ -194,6 +198,16 @@ impl Interpreter {
                 self.pc += 1;
             }
             IrOp::FuncBegin => {
+                // If we're at the top level (call stack empty) and not entering
+                // main for the first time, we fell through past main's FuncEnd.
+                // Halt execution to avoid running other function definitions.
+                // func_table stores pc+1, so check pc == main_pc - 1
+                let main_func_begin = self.func_table.get("main").map(|&pc| pc.wrapping_sub(1));
+                let is_main_entry = main_func_begin == Some(self.pc);
+                if self.call_stack.is_empty() && !is_main_entry {
+                    self.halted = true;
+                    return Ok(());
+                }
                 self.in_function = true;
                 self.pc += 1;
             }
@@ -398,10 +412,8 @@ impl Interpreter {
                         self.set_value(&target, ret_val);
                     }
                 } else {
-                    // Top-level return
-                    if !matches!(ret_val, RuntimeValue::Void) {
-                        self.output.push(format!("Return: {}", ret_val));
-                    }
+                    // Top-level return - end execution
+                    self.halted = true;
                     self.pc = self.program.instructions.len();
                 }
             }

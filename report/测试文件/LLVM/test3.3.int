@@ -1,0 +1,180 @@
+===== test3.3 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] a
+[2:7] =
+[2:9] 1
+[2:11] ;
+[4:1] int
+[4:5] sum
+[4:8] (
+[4:9] int
+[4:12] ,
+[4:13] int
+[4:16] )
+[4:17] ;
+[6:1] main
+[6:5] (
+[6:6] )
+[6:7] {
+[8:5] int
+[8:9] N
+[8:11] =
+[8:13] read
+[8:17] (
+[8:18] )
+[8:20] ;
+[10:5] a
+[10:7] =
+[10:9] sum
+[10:12] (
+[10:13] sum
+[10:16] (
+[10:17] 3
+[10:18] ,
+[10:19] 4
+[10:20] )
+[10:21] ,
+[10:22] N
+[10:23] )
+[10:25] ;
+[11:5] write
+[11:10] (
+[11:11] a
+[11:12] )
+[11:13] ;
+[13:1] }
+[15:1] int
+[15:5] sum
+[15:8] (
+[15:9] int
+[15:13] sum_x
+[15:18] ,
+[15:19] int
+[15:23] sum_y
+[15:28] )
+[15:29] {
+[17:5] int
+[17:9] result
+[17:16] ;
+[18:5] result
+[18:12] =
+[18:14] sum_x
+[18:20] +
+[18:22] sum_y
+[18:28] ;
+[20:5] return
+[20:12] result
+[20:19] ;
+[22:1] }
+[23:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function sum:
+   1:   param _p0
+   2:   param _p1
+end function sum
+function main:
+   5:   a = 1
+   6:   t0 = call read, 0
+   7:   N = t0
+   8:   param 3
+   9:   param 4
+  10:   t1 = call sum, 2
+  11:   param t1
+  12:   param N
+  13:   t2 = call sum, 2
+  14:   a = t2
+  15:   param a
+  16:   t3 = call write, 1
+end function main
+function sum:
+  19:   param sum_x
+  20:   param sum_y
+  21:   t4 = sum_x ADD sum_y
+  22:   result = t4
+  23:   return result
+end function sum
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, sum, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (PARAM, _p1, _, _)
+(3) (FUNC_END, sum, _, _)
+(4) (FUNC_BEGIN, main, _, _)
+(5) (ASSIGN, 1, _, a)
+(6) (CALL, read, 0, t0)
+(7) (ASSIGN, t0, _, N)
+(8) (PARAM, 3, _, _)
+(9) (PARAM, 4, _, _)
+(10) (CALL, sum, 2, t1)
+(11) (PARAM, t1, _, _)
+(12) (PARAM, N, _, _)
+(13) (CALL, sum, 2, t2)
+(14) (ASSIGN, t2, _, a)
+(15) (PARAM, a, _, _)
+(16) (CALL, write, 1, t3)
+(17) (FUNC_END, main, _, _)
+(18) (FUNC_BEGIN, sum, _, _)
+(19) (PARAM, sum_x, _, _)
+(20) (PARAM, sum_y, _, _)
+(21) (ADD, sum_x, sum_y, t4)
+(22) (ASSIGN, t4, _, result)
+(23) (RETURN, result, _, _)
+(24) (FUNC_END, sum, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_a = alloca i32
+  %_v_read = alloca i32
+  %_v_N = alloca i32
+  %_v_sum = alloca i32
+  %_v_write = alloca i32
+  store i32 1, ptr %_v_a
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_N
+  %t1 = call i32 @sum(i32 3, i32 4)
+  %v2 = load i32, ptr %_v_N
+  %t2 = call i32 @sum(i32 %t1, i32 %v2)
+  store i32 %t2, ptr %_v_a
+  %v3 = load i32, ptr %_v_a
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v3)
+  %t3 = add i32 0, 0
+  ret i32 0
+}
+
+define i32 @sum(i32 %p_0, i32 %p_1) {
+entry:
+  %_v_sum_x = alloca i32
+  store i32 %p_0, ptr %_v_sum_x
+  %_v_sum_y = alloca i32
+  store i32 %p_1, ptr %_v_sum_y
+  %_v_result = alloca i32
+  %v1 = load i32, ptr %_v_sum_x
+  %v2 = load i32, ptr %_v_sum_y
+  %t4 = add i32 %v1, %v2
+  store i32 %t4, ptr %_v_result
+  %v3 = load i32, ptr %_v_result
+  ret i32 %v3
+}

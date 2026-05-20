@@ -1,0 +1,395 @@
+===== test2.1-2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] void
+[2:6] main
+[2:10] (
+[2:11] )
+[3:1] {
+[4:2] int
+[4:6] a
+[4:7] =
+[4:8] 0
+[4:9] ;
+[5:2] int
+[5:6] max
+[5:10] =
+[5:12] 0
+[5:13] ;
+[6:2] int
+[6:6] min
+[6:10] =
+[6:12] 0
+[6:13] ;
+[7:2] int
+[7:6] sum
+[7:10] =
+[7:12] 0
+[7:13] ;
+[8:2] int
+[8:6] i
+[8:8] =
+[8:10] 0
+[8:11] ;
+[9:2] while
+[9:7] (
+[9:8] i
+[9:9] <
+[9:10] 5
+[9:11] )
+[10:2] {
+[11:3] a
+[11:5] =
+[11:7] read
+[11:11] (
+[11:12] )
+[11:13] ;
+[12:3] if
+[12:5] (
+[12:6] i
+[12:7] ==
+[12:9] 0
+[12:10] )
+[12:11] {
+[13:4] max
+[13:8] =
+[13:10] a
+[13:11] ;
+[14:4] min
+[14:8] =
+[14:10] a
+[14:11] ;
+[14:12] }
+[15:3] else
+[16:3] {
+[17:4] if
+[17:6] (
+[17:7] a
+[17:8] >
+[17:9] max
+[17:12] )
+[17:13] {
+[17:14] max
+[17:17] =
+[17:18] a
+[17:19] ;
+[17:20] }
+[18:4] if
+[18:6] (
+[18:7] a
+[18:8] <
+[18:9] min
+[18:12] )
+[18:13] {
+[18:14] min
+[18:17] =
+[18:18] a
+[18:19] ;
+[18:20] }
+[19:3] }
+[20:3] sum
+[20:7] =
+[20:9] sum
+[20:12] +
+[20:13] a
+[20:14] ;
+[21:3] i
+[21:5] =
+[21:7] i
+[21:8] +
+[21:9] 1
+[21:10] ;
+[22:2] }
+[23:2] write
+[23:7] (
+[23:8] "最大 最小 平均值："
+[23:20] )
+[23:21] ;
+[24:2] write
+[24:7] (
+[24:8] "
+"
+[24:12] )
+[24:13] ;
+[25:2] write
+[25:7] (
+[25:8] max
+[25:11] )
+[25:12] ;
+[26:2] write
+[26:7] (
+[26:8] "
+"
+[26:12] )
+[26:13] ;
+[27:2] write
+[27:7] (
+[27:8] min
+[27:11] )
+[27:12] ;
+[28:2] write
+[28:7] (
+[28:8] "
+"
+[28:12] )
+[28:13] ;
+[29:2] sum
+[29:6] =
+[29:8] sum
+[29:11] /
+[29:12] 5
+[29:13] ;
+[30:2] write
+[30:7] (
+[30:8] sum
+[30:11] )
+[30:12] ;
+[31:2] write
+[31:7] (
+[31:8] "
+"
+[31:12] )
+[31:13] ;
+[32:1] }
+[33:1] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function main:
+   1:   a = 0
+   2:   max = 0
+   3:   min = 0
+   4:   sum = 0
+   5:   i = 0
+   6:   goto cond_2
+loop_0:
+   8:   t0 = call read, 0
+   9:   a = t0
+  10:   t1 = i EQ 0
+  11:   if t1 goto then_3 else goto else_4
+then_3:
+  13:   max = a
+  14:   min = a
+  15:   goto endif_5
+else_4:
+  17:   t2 = a GT max
+  18:   if t2 goto then_6 else goto endif_8
+then_6:
+  20:   max = a
+endif_8:
+  22:   t3 = a LT min
+  23:   if t3 goto then_9 else goto endif_11
+then_9:
+  25:   min = a
+endif_11:
+endif_5:
+  28:   t4 = sum ADD a
+  29:   sum = t4
+  30:   t5 = i ADD 1
+  31:   i = t5
+cond_2:
+  33:   t6 = i LT 5
+  34:   if t6 goto loop_0 else goto endwhile_1
+endwhile_1:
+  36:   param "最大 最小 平均值："
+  37:   t7 = call write, 1
+  38:   param "
+"
+  39:   t8 = call write, 1
+  40:   param max
+  41:   t9 = call write, 1
+  42:   param "
+"
+  43:   t10 = call write, 1
+  44:   param min
+  45:   t11 = call write, 1
+  46:   param "
+"
+  47:   t12 = call write, 1
+  48:   t13 = sum DIV 5
+  49:   sum = t13
+  50:   param sum
+  51:   t14 = call write, 1
+  52:   param "
+"
+  53:   t15 = call write, 1
+end function main
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, main, _, _)
+(1) (ASSIGN, 0, _, a)
+(2) (ASSIGN, 0, _, max)
+(3) (ASSIGN, 0, _, min)
+(4) (ASSIGN, 0, _, sum)
+(5) (ASSIGN, 0, _, i)
+(6) (JUMP, cond_2, _, _)
+(7) (LABEL, loop_0, _, _)
+(8) (CALL, read, 0, t0)
+(9) (ASSIGN, t0, _, a)
+(10) (EQ, i, 0, t1)
+(11) (CJUMP, t1, then_3, else_4)
+(12) (LABEL, then_3, _, _)
+(13) (ASSIGN, a, _, max)
+(14) (ASSIGN, a, _, min)
+(15) (JUMP, endif_5, _, _)
+(16) (LABEL, else_4, _, _)
+(17) (GT, a, max, t2)
+(18) (CJUMP, t2, then_6, endif_8)
+(19) (LABEL, then_6, _, _)
+(20) (ASSIGN, a, _, max)
+(21) (LABEL, endif_8, _, _)
+(22) (LT, a, min, t3)
+(23) (CJUMP, t3, then_9, endif_11)
+(24) (LABEL, then_9, _, _)
+(25) (ASSIGN, a, _, min)
+(26) (LABEL, endif_11, _, _)
+(27) (LABEL, endif_5, _, _)
+(28) (ADD, sum, a, t4)
+(29) (ASSIGN, t4, _, sum)
+(30) (ADD, i, 1, t5)
+(31) (ASSIGN, t5, _, i)
+(32) (LABEL, cond_2, _, _)
+(33) (LT, i, 5, t6)
+(34) (CJUMP, t6, loop_0, endwhile_1)
+(35) (LABEL, endwhile_1, _, _)
+(36) (PARAM, "最大 最小 平均值：", _, _)
+(37) (CALL, write, 1, t7)
+(38) (PARAM, "
+", _, _)
+(39) (CALL, write, 1, t8)
+(40) (PARAM, max, _, _)
+(41) (CALL, write, 1, t9)
+(42) (PARAM, "
+", _, _)
+(43) (CALL, write, 1, t10)
+(44) (PARAM, min, _, _)
+(45) (CALL, write, 1, t11)
+(46) (PARAM, "
+", _, _)
+(47) (CALL, write, 1, t12)
+(48) (DIV, sum, 5, t13)
+(49) (ASSIGN, t13, _, sum)
+(50) (PARAM, sum, _, _)
+(51) (CALL, write, 1, t14)
+(52) (PARAM, "
+", _, _)
+(53) (CALL, write, 1, t15)
+(54) (FUNC_END, main, _, _)
+
+===== LLVM IR =====
+
+@.str.0 = private unnamed_addr constant [4 x i8] [i8 37, i8 100, i8 10, i8 0]
+@.str.1 = private unnamed_addr constant [3 x i8] [i8 37, i8 100, i8 0]
+@.str.2 = private unnamed_addr constant [2 x i8] [i8 32, i8 0]
+@.str.3 = private unnamed_addr constant [1 x i8] [i8 0]
+@.str.4 = private unnamed_addr constant [3 x i8] [i8 37, i8 115, i8 0]
+@.str.5 = private unnamed_addr constant [27 x i8] [i8 230, i8 156, i8 128, i8 229, i8 164, i8 167, i8 32, i8 230, i8 156, i8 128, i8 229, i8 176, i8 143, i8 32, i8 229, i8 185, i8 179, i8 229, i8 157, i8 135, i8 229, i8 128, i8 188, i8 239, i8 188, i8 154, i8 0]
+@.str.6 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+@.str.7 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+@.str.8 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+@.str.9 = private unnamed_addr constant [2 x i8] [i8 10, i8 0]
+
+declare i32 @printf(i8*, ...)
+declare i32 @scanf(i8*, ...)
+
+
+define i32 @main() {
+entry:
+  %_v_a = alloca i32
+  %_v_max = alloca i32
+  %_v_min = alloca i32
+  %_v_sum = alloca i32
+  %_v_i = alloca i32
+  %_v_read = alloca i32
+  %_v_write = alloca i32
+  store i32 0, ptr %_v_a
+  store i32 0, ptr %_v_max
+  store i32 0, ptr %_v_min
+  store i32 0, ptr %_v_sum
+  store i32 0, ptr %_v_i
+  br label %cond_2
+loop_0:
+  %_input_0 = alloca i32
+  call i32 (i8*, ...) @scanf(i8* @.str.1, ptr %_input_0)
+  %t0 = load i32, ptr %_input_0
+  store i32 %t0, ptr %_v_a
+  %v2 = load i32, ptr %_v_i
+  %cmp1 = icmp eq i32 %v2, 0
+  %t1 = zext i1 %cmp1 to i32
+  %cmp2 = icmp ne i32 %t1, 0
+  br i1 %cmp2, label %then_3, label %else_4
+then_3:
+  %v3 = load i32, ptr %_v_a
+  store i32 %v3, ptr %_v_max
+  %v4 = load i32, ptr %_v_a
+  store i32 %v4, ptr %_v_min
+  br label %endif_5
+else_4:
+  %v5 = load i32, ptr %_v_a
+  %v6 = load i32, ptr %_v_max
+  %cmp3 = icmp sgt i32 %v5, %v6
+  %t2 = zext i1 %cmp3 to i32
+  %cmp4 = icmp ne i32 %t2, 0
+  br i1 %cmp4, label %then_6, label %endif_8
+then_6:
+  %v7 = load i32, ptr %_v_a
+  store i32 %v7, ptr %_v_max
+  br label %endif_8
+endif_8:
+  %v8 = load i32, ptr %_v_a
+  %v9 = load i32, ptr %_v_min
+  %cmp5 = icmp slt i32 %v8, %v9
+  %t3 = zext i1 %cmp5 to i32
+  %cmp6 = icmp ne i32 %t3, 0
+  br i1 %cmp6, label %then_9, label %endif_11
+then_9:
+  %v10 = load i32, ptr %_v_a
+  store i32 %v10, ptr %_v_min
+  br label %endif_11
+endif_11:
+  br label %endif_5
+endif_5:
+  %v11 = load i32, ptr %_v_sum
+  %v12 = load i32, ptr %_v_a
+  %t4 = add i32 %v11, %v12
+  store i32 %t4, ptr %_v_sum
+  %v13 = load i32, ptr %_v_i
+  %t5 = add i32 %v13, 1
+  store i32 %t5, ptr %_v_i
+  br label %cond_2
+cond_2:
+  %v14 = load i32, ptr %_v_i
+  %cmp7 = icmp slt i32 %v14, 5
+  %t6 = zext i1 %cmp7 to i32
+  %cmp8 = icmp ne i32 %t6, 0
+  br i1 %cmp8, label %loop_0, label %endwhile_1
+endwhile_1:
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.5)
+  %t7 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.6)
+  %t8 = add i32 0, 0
+  %v15 = load i32, ptr %_v_max
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v15)
+  %t9 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.7)
+  %t10 = add i32 0, 0
+  %v16 = load i32, ptr %_v_min
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v16)
+  %t11 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.8)
+  %t12 = add i32 0, 0
+  %v17 = load i32, ptr %_v_sum
+  %t13 = sdiv i32 %v17, 5
+  store i32 %t13, ptr %_v_sum
+  %v18 = load i32, ptr %_v_sum
+  call i32 (i8*, ...) @printf(i8* @.str.0, i32 %v18)
+  %t14 = add i32 0, 0
+  call i32 (i8*, ...) @printf(i8* @.str.4, i8* @.str.9)
+  %t15 = add i32 0, 0
+  ret i32 0
+}

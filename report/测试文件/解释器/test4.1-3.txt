@@ -1,0 +1,26 @@
+
+
+void invert(int);
+main()
+{
+   int k;
+   k=read();
+   invert(k);
+}
+
+void invert(int m) {
+  int n;
+  if(m>0&&m<10)
+    {
+
+	write(m);
+     }
+   else{
+         n=m%10;
+         write(n);
+         n=m/10;
+         invert(n);
+     }
+   return 0;
+}
+

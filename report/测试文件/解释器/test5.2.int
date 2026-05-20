@@ -1,0 +1,192 @@
+===== test5.2 中间表示 =====
+
+===== Token 序列 =====
+
+=== Tokens ===
+[2:1] int
+[2:5] comp
+[2:9] (
+[2:10] int
+[2:13] ,
+[2:14] int
+[2:17] )
+[2:18] ;
+[3:1] main
+[3:5] (
+[3:6] )
+[4:1] {
+[5:4] int
+[5:8] m
+[5:9] ,
+[5:10] k
+[5:11] ,
+[5:12] result
+[5:18] ;
+[6:4] m
+[6:6] =
+[6:8] read
+[6:12] (
+[6:13] )
+[6:14] ;
+[7:4] k
+[7:6] =
+[7:8] read
+[7:12] (
+[7:13] )
+[7:14] ;
+[8:4] result
+[8:11] =
+[8:13] comp
+[8:17] (
+[8:18] m
+[8:19] ,
+[8:20] k
+[8:21] )
+[8:22] ;
+[9:4] write
+[9:9] (
+[9:10] result
+[9:16] )
+[9:17] ;
+[10:1] }
+[12:1] int
+[12:5] comp
+[12:9] (
+[12:10] int
+[12:14] n
+[12:15] ,
+[12:16] int
+[12:20] i
+[12:21] )
+[12:23] {
+[13:1] int
+[13:5] a
+[13:6] ;
+[14:1] if
+[14:3] (
+[14:4] n
+[14:6] ==
+[14:9] i
+[14:11] ||
+[14:14] i
+[14:16] ==
+[14:19] 0
+[14:20] )
+[15:2] {
+[16:3] return
+[16:10] 1
+[16:11] ;
+[17:2] }
+[18:3] a
+[18:5] =
+[18:7] comp
+[18:11] (
+[18:12] n
+[18:13] -
+[18:14] 1
+[18:15] ,
+[18:16] i
+[18:17] )
+[18:19] +
+[18:21] comp
+[18:25] (
+[18:26] n
+[18:27] -
+[18:28] 1
+[18:29] ,
+[18:30] i
+[18:31] -
+[18:32] 1
+[18:33] )
+[18:34] ;
+[19:2] return
+[19:9] a
+[19:11] ;
+[20:1] }
+[20:2] EOF
+
+===== 三地址码 (Three-Address Code) =====
+
+=== Three-Address Code ===
+function comp:
+   1:   param _p0
+   2:   param _p1
+end function comp
+function main:
+   5:   t0 = call read, 0
+   6:   m = t0
+   7:   t1 = call read, 0
+   8:   k = t1
+   9:   param m
+  10:   param k
+  11:   t2 = call comp, 2
+  12:   result = t2
+  13:   param result
+  14:   t3 = call write, 1
+end function main
+function comp:
+  17:   param n
+  18:   param i
+  19:   t4 = n EQ i
+  20:   t5 = i EQ 0
+  21:   t6 = t4 OR t5
+  22:   if t6 goto then_0 else goto endif_2
+then_0:
+  24:   return 1
+endif_2:
+  26:   t7 = n SUB 1
+  27:   param t7
+  28:   param i
+  29:   t8 = call comp, 2
+  30:   t9 = n SUB 1
+  31:   t10 = i SUB 1
+  32:   param t9
+  33:   param t10
+  34:   t11 = call comp, 2
+  35:   t12 = t8 ADD t11
+  36:   a = t12
+  37:   return a
+end function comp
+
+===== 四元式 (Quadruples) =====
+
+=== Quadruples ===
+(0) (FUNC_BEGIN, comp, _, _)
+(1) (PARAM, _p0, _, _)
+(2) (PARAM, _p1, _, _)
+(3) (FUNC_END, comp, _, _)
+(4) (FUNC_BEGIN, main, _, _)
+(5) (CALL, read, 0, t0)
+(6) (ASSIGN, t0, _, m)
+(7) (CALL, read, 0, t1)
+(8) (ASSIGN, t1, _, k)
+(9) (PARAM, m, _, _)
+(10) (PARAM, k, _, _)
+(11) (CALL, comp, 2, t2)
+(12) (ASSIGN, t2, _, result)
+(13) (PARAM, result, _, _)
+(14) (CALL, write, 1, t3)
+(15) (FUNC_END, main, _, _)
+(16) (FUNC_BEGIN, comp, _, _)
+(17) (PARAM, n, _, _)
+(18) (PARAM, i, _, _)
+(19) (EQ, n, i, t4)
+(20) (EQ, i, 0, t5)
+(21) (OR, t4, t5, t6)
+(22) (CJUMP, t6, then_0, endif_2)
+(23) (LABEL, then_0, _, _)
+(24) (RETURN, 1, _, _)
+(25) (LABEL, endif_2, _, _)
+(26) (SUB, n, 1, t7)
+(27) (PARAM, t7, _, _)
+(28) (PARAM, i, _, _)
+(29) (CALL, comp, 2, t8)
+(30) (SUB, n, 1, t9)
+(31) (SUB, i, 1, t10)
+(32) (PARAM, t9, _, _)
+(33) (PARAM, t10, _, _)
+(34) (CALL, comp, 2, t11)
+(35) (ADD, t8, t11, t12)
+(36) (ASSIGN, t12, _, a)
+(37) (RETURN, a, _, _)
+(38) (FUNC_END, comp, _, _)

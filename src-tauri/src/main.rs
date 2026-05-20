@@ -15,7 +15,11 @@ fn main() {
             commands::compile_tokens,
             commands::compile_ir,
             commands::compile_quads,
+            commands::compile_blocks,
             commands::compile_cfg,
+            commands::compile_blocks_post,
+            commands::compile_cfg_post,
+            commands::compile_dag,
             commands::compile_trace,
             commands::compile_json,
             commands::analyze_all,
@@ -25,6 +29,7 @@ fn main() {
             commands::save_file,
             // IR converter commands
             ir_converter::convert_quads_to_ir,
+            ir_converter::compile_code_to_llvm,
             ir_converter::list_ir_examples,
         ])
         .run(tauri::generate_context!())
